@@ -16,6 +16,40 @@ picker, settings popup) are described in `IMPLEMENTATION_PROGRESS.md`.
 
 ---
 
+## [1.13.0] — 2026-11-27 — Prompts module
+
+### Added
+- **Prompts module** (`Modules/Prompts/`, dock icon `lucide:wand-sparkles`) — one popup
+  lists every saved prompt, newest first, with the updated time and a one-line preview.
+  Each row offers:
+  - **Copy** — puts the exact prompt body on the clipboard (five retries if the clipboard
+    is briefly locked) and confirms with an inline status line;
+  - **Edit** — reopens the prompt in the same popup with title and body fields;
+  - **Delete** — a two-click confirm ("Delete" → "Confirm delete") so a single click
+    cannot lose a prompt.
+  **+ New** opens the editor; **Cancel**/ **Back to list** discard unsaved changes. The
+  editor keeps a second two-click delete for the open prompt.
+- **`PromptStore`** over a new `Prompts` table (`PromptId`, `Title`, `Body`,
+  `CreatedUtc`, `UpdatedUtc`) with an index on `UpdatedUtc`; schema version 5 adds it in
+  one transactional migration, and `Prompts` joins `Database.KnownTables` so backup
+  inspection counts it.
+- Prompts are registered last in `App.OnStartup`, so the dock shows them below Learning
+  and Settings → Modules lists the module with its own enable/hide/customize controls.
+
+### Changed
+- The Prompts module has a compact popup only; its editor lives in the same window, so
+  no expanded view is created.
+
+### Verified
+- Live Windows 11 session: the Prompts dock button opened an empty popup; **+ New** saved
+  a prompt; **Copy** put the exact body on the clipboard (`Get-Clipboard`); **Edit**
+  changed the text and a second copy returned the new text; **Delete** required the
+  confirming click; **Cancel** discarded edits; two prompts listed newest-first; the
+  prompt survived a restart and `PRAGMA user_version` read 5; editor delete worked; all
+  test prompts were removed afterwards (`SELECT COUNT(*) FROM Prompts` = 0).
+
+---
+
 ## [1.12.0] — 2026-11-18 — Module icons, colors and sizes
 
 ### Added

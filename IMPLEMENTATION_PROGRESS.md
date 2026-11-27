@@ -1,6 +1,6 @@
 # RightDock — Implementation Progress
 
-> Release **1.12.0** — launcher + Phase 1 infrastructure + Phase 2 productivity modules
+> Release **1.13.0** — launcher + Phase 1 infrastructure + Phase 2 productivity modules
 > (Focus, Tasks, Reminders, Notes) + Phase 3 personal tracking (Habits, Medication,
 > Health & Lifestyle) + Phase 4 planning and insight (Dashboard, Notes manager, Calendar,
 > Statistics) + Phase 5 quick tools and learning (Quick Tools, Learning) + Phase 6
@@ -8,10 +8,10 @@
 > Phase 7 bell sounds (ten synthesized choices, triple focus ring, single reminder ring) +
 > Phase 8 focus mini timer (draggable pill with pin and close) + Phase 9 system tray
 > icon (open, minimize, restart, exit) + fullscreen recovery (dock returns after videos) +
-> icon customization (dock-wide icon size, per-module glyph/color/size overrides)
-> complete.
-> Next up: post-1.12 maintenance (see §18 known limitations).
-> Last updated: 2026-11-18.
+> icon customization (dock-wide icon size, per-module glyph/color/size overrides) +
+> Prompts module (saved prompts with copy, edit and delete) complete.
+> Next up: post-1.13 maintenance (see §19 known limitations).
+> Last updated: 2026-11-27.
 
 Status legend: **✔ Done** · **✔ Tested** (verified on a live Windows 11 session) ·
 **◻ Pending** · **△ Partial**
@@ -36,6 +36,7 @@ Status legend: **✔ Done** · **✔ Tested** (verified on a live Windows 11 ses
 | v1.11.0 | Phase 9: system tray icon with open, minimize, restart and exit | ✔ Done ✔ Tested |
 | v1.11.1 | Fullscreen recovery: reliable return after fullscreen apps, no video overlap | ✔ Done ✔ Tested |
 | v1.12.0 | Icon customization: dock-wide icon size, per-module glyph, color and size overrides | ✔ Done ✔ Tested |
+| v1.13.0 | Prompts module: saved prompt list with copy, edit and delete in one popup | ✔ Done ✔ Tested |
 | Docs | Architecture, progress, changelog, README, GitHub repository | ✔ Done |
 
 ---
@@ -880,7 +881,54 @@ again ("comes and goes"). Only a restart recovered.
 
 ---
 
-## 16. Documentation and repository (completed)
+## 16. v1.13.0 — Prompts module (completed, tested)
+
+### Model
+- `Data/PromptStore.cs` — `PromptItem` (`Id`, `Title`, `Body`, `CreatedUtc`, `UpdatedUtc`,
+  `DisplayTitle`) and `PromptStore` with `Query` (newest first, limit 500), `Get`, `Add`,
+  `Update` and `Delete`, using the same parameterized pattern as `NoteStore`.
+- Schema version 5 adds `Prompts` (`PromptId` TEXT key, `Title`, `Body` NOT NULL,
+  `CreatedUtc`, `UpdatedUtc`) plus `IX_Prompts_Updated` in one migration;
+  `Database.KnownTables` includes `Prompts`, so backup inspection reports its row count
+  and restore validation accepts v5 archives.
+- `Modules/Prompts/PromptsModule.cs` (id `prompts`, glyph `lucide:wand-sparkles`,
+  registered after Learning) trims input, rejects an empty body, inserts or updates,
+  raises `Changed`, and offers a whitespace-collapsing `Preview` helper for rows.
+
+### UI
+- `PromptsCompactView` is the whole module; it returns no expanded view. List mode shows
+  the count, a transient status line, and one row per prompt (title, updated time,
+  one-line preview, Copy / Edit / Delete). Rows are ordered by `UpdatedUtc` descending.
+- **Copy** writes the exact body with `Clipboard.SetText`, retrying five times at 40 ms
+  when another process holds the clipboard, and reports success or failure inline.
+- **Delete** is two-step in both the row and the editor: the button becomes
+  "Confirm delete" and a hint asks for the second click; any other action disarms it.
+  This avoids a modal MessageBox, which would deactivate and close the compact popup.
+- The editor shares the popup: title, multiline prompt body, empty-text validation,
+  Save prompt / Cancel, and Delete for an existing prompt. **Back to list** and
+  **Cancel** discard unsaved changes.
+- Automation IDs: `PromptNew`, `PromptStatus`, `PromptTitle`, `PromptBody`, `PromptSave`,
+  `PromptCancel`, `PromptBack`, `PromptDelete`, `PromptEditorStatus`; row actions are
+  named "Copy prompt <title>", "Edit prompt <title>" and "Delete prompt <title>".
+
+### Verified on a live Windows 11 session
+- The dock showed the wand-sparkles Prompts button below Learning; the first popup read
+  "No prompts saved yet." with no duplicate count line.
+- Created "Weekly review": the row appeared with "1 prompt"; **Copy** read back the exact
+  body from the Windows clipboard (`Get-Clipboard`); **Edit** changed the body and a
+  second copy returned the new text.
+- Row **Delete** armed ("Confirm delete" plus hint) and removed the prompt on the second
+  click; **Cancel** discarded a changed title; the editor's **Delete** armed and removed
+  the open prompt.
+- Created Alpha and Beta: the list showed "2 prompts" with Beta first; Settings →
+  Modules listed Prompts with its description; the Data tab reported
+  `SQLite · schema v5`.
+- After a restart "Persist check" was still listed; it was then deleted, leaving
+  `PRAGMA user_version` = 5 and `SELECT COUNT(*) FROM Prompts` = 0.
+
+---
+
+## 17. Documentation and repository (completed)
 
 - `PROJECT_ARCHITECTURE.md` — current architecture + target module architecture.
 - `IMPLEMENTATION_PROGRESS.md` — this file.
@@ -890,19 +938,19 @@ again ("comes and goes"). Only a restart recovered.
 
 ---
 
-## 17. Measured resource baseline
+## 18. Measured resource baseline
 
-Measured on a running `publish\RightDock.exe` (Windows 11, 2560×1600 @125 %, dock
-visible, all twelve modules registered, no popups open, 10 s idle sample with
-`tools/measure.ps1`, fresh 1.12.0 process):
+Measured on a running `publish\RightDock.exe` (Windows 11, 1920×1200 display this
+session, dock visible, all thirteen modules registered, no popups open, 10 s idle sample
+with `tools/measure.ps1`, fresh 1.13.0 process):
 
 | Metric | Value |
 | --- | --- |
 | Processes | 1 |
-| Working set | 119.3 MB |
-| Private bytes | 69.3 MB |
+| Working set | 131.2 MB |
+| Private bytes | 67.1 MB |
 | Idle CPU | 0.016 CPU seconds over 10 s (0.16 % of one core) |
-| Handles / threads | 442 / 15 |
+| Handles / threads | 560 / 14 |
 | Timers | 110 ms hover poll; scheduler timer (idle until work is due); focus 1 s tick only while a session runs; Quick Tools 1 s breathing tick only while a session runs; view refresh timers only while Dashboard/Calendar/Statistics are open; animation timer only during slides; bell ring timer only while a multi-ring sequence is playing; mini timer redraws on the focus tick and exists only during a session; the tray icon has no timer and reacts to shell messages |
 | Audio | WAV rendered and cached on the first ring; no audio buffers while idle |
 | Database | one SQLite connection (WAL), no background threads |
@@ -922,13 +970,14 @@ opening all views ≈146 MB / ≈94 MB / ≈0.26 %; 1.7.0 Phase 5 idle 126.8 MB 
 over 10 s; 1.9.0 fresh 109.0 MB / 62.2 MB / 0.016 CPU seconds over 10 s; 1.10.0 fresh
 108.6 MB / 61.0 MB / 0.016 CPU seconds over 10 s; 1.11.0 fresh 119.8 MB / 69.9 MB /
 0.016 CPU seconds over 10 s; 1.11.1 fresh 117.0 MB / 63.4 MB / 0.016 CPU seconds over
-10 s; 1.12.0 fresh 119.3 MB / 69.3 MB / 0.016 CPU seconds over 10 s. The 1.8.0 sample
-was taken after the stress run, so WPF's retained views are included; 1.9.0–1.12.0 were
+10 s; 1.12.0 fresh 119.3 MB / 69.3 MB / 0.016 CPU seconds over 10 s; 1.13.0 fresh
+131.2 MB / 67.1 MB / 0.016 CPU seconds over 10 s (1920×1200 session). The 1.8.0 sample
+was taken after the stress run, so WPF's retained views are included; 1.9.0–1.13.0 were
 measured on freshly started published processes.
 
 ---
 
-## 18. Known limitations (current release)
+## 19. Known limitations (current release)
 
 - **Primary monitor only** — the monitor containing (0,0) is used; per-monitor dock
   placement is not implemented.
@@ -1008,10 +1057,13 @@ measured on freshly started published processes.
   notifications.
 - **Quick Tools stays at three tools** — additional utilities are intentionally excluded
   from this release.
+- **Prompts copy to the clipboard only** — the popup cannot paste into the focused app,
+  and there is no search, tagging, folder or reordering for prompts yet; the list is
+  ordered by last update.
 
 ---
 
-## 19. Pending roadmap
+## 20. Pending roadmap
 
 ### Phase 1 — Core infrastructure (completed in 1.3.0)
 - [x] `ModuleManager` registration, enable/disable, persisted configuration.
@@ -1076,20 +1128,26 @@ measured on freshly started published processes.
 - [x] Left-click restores the dock; menu minimizes to tray, restarts and exits.
 - [x] Minimizing releases the AppBar reservation and suppresses edge reveal until restored.
 
+### Phase 10 — Prompts (completed in 1.13.0)
+- [x] Saved prompts stored in SQLite (schema v5) and listed newest first.
+- [x] Copy the exact prompt body to the clipboard with one click.
+- [x] Create and edit prompts in the same popup; two-click delete everywhere.
+- [x] Dock button, Settings → Modules row and icon overrides work like every other module.
+
 ---
 
-## 20. Acceptance criteria tracking
+## 21. Acceptance criteria tracking
 
 From the master specification §11 (items 23–25 track the Phase 4 scope, 26–27 Phase 5,
-28 Phase 7, 29 Phase 8, 30 Phase 9, 31 the 1.11.1 fullscreen fix and 32 the 1.12.0 icon
-customization):
+28 Phase 7, 29 Phase 8, 30 Phase 9, 31 the 1.11.1 fullscreen fix, 32 the 1.12.0 icon
+customization and 33 the 1.13.0 Prompts module):
 
 | # | Criterion | Status |
 | --- | --- | --- |
 | 1 | Existing application launching unchanged | ✔ Tested |
 | 2 | Existing custom icons still work | ✔ Tested |
 | 3 | Dock approximately 50 px wide | ✔ Tested |
-| 4 | Productivity modules open as compact popups | ✔ Tested (all twelve at 320 DIP) |
+| 4 | Productivity modules open as compact popups | ✔ Tested (all thirteen at 320 DIP) |
 | 5 | Expanded workspace works | ✔ Tested (980×680 expanded views, widget grid, month planner, statistics, breathing circle) |
 | 6 | Compact and expanded views share data | ✔ Tested (both views over one store, rebuilt on change) |
 | 7 | Tasks persist after restart | ✔ Tested |
@@ -1106,7 +1164,7 @@ customization):
 | 18 | Backup and restore work | ✔ Tested (ZIP create/inspect/stage, restart apply, safety copy, rollback path) |
 | 19 | No mandatory internet access | ✔ Tested (no network code) |
 | 20 | No unnecessary background processes | ✔ Tested (single process) |
-| 21 | CPU and memory measured | ✔ Tested (idle 0.016 CPU s / 98.9 MB private; ~650-popup stress plateau with flat handles/GDI) |
+| 21 | CPU and memory measured | ✔ Tested (idle 0.016 CPU s / 67.1 MB private on 1.13.0; ~650-popup stress plateau with flat handles/GDI) |
 | 22 | Launcher functionality not broken | ✔ Tested |
 | 23 | Dashboard aggregates daily focus, tasks, habits, medication, health | ✔ Tested (snapshot + six widgets after restart) |
 | 24 | Calendar aggregates tasks, reminders, medication and focus | ✔ Tested (month grid, agenda, quick add) |
@@ -1118,10 +1176,11 @@ customization):
 | 30 | Tray icon can minimize, reopen, restart and exit the app cleanly | ✔ Tested (overflow icon, dark menu, work-area release on minimize, single-instance restart, icon removal on exit) |
 | 31 | Dock returns after fullscreen videos without a restart and never covers them | ✔ Tested (watchdog release at +0.7 s, hidden for borderless 2560×1600 windows and Edge F11, work area 2560→2498 px automatically, tray restore guard) |
 | 32 | Dock-wide icon size plus per-module icon, color and size customization | ✔ Tested (size 26→30 resized modules and pins with the bottom buttons unchanged; Dashboard star + `#EF6B6B` + 34 px persisted across restart at schema v4; reset links restored defaults) |
+| 33 | Prompts module saves, lists, copies, edits and deletes prompts | ✔ Tested (save→list, clipboard exact text, edit→new text, two-click delete in row and editor, cancel discards, two prompts ordered newest first, restart persistence at schema v5, table emptied afterwards) |
 
 ---
 
-## 21. Test method notes
+## 22. Test method notes
 
 - UI automation via PowerShell + UIAutomation. The dock is found by window title
   "Right Dock"; module popups and the Settings window appear as owned windows nested in
@@ -1132,7 +1191,9 @@ customization):
   `HabitName`, `HabitDescription`, `HabitTarget`, `HabitUnit`, `MedName`, `MedDosage`,
   `MedTimes`, `MedNotes`, `WeightInput`, `QuickNoteCapture`, `BreatheStartButton`,
   `ScreenBreakToggle`, `ScreenBreakRemindButton`, `LearningSearch`, `GoalTitle`,
-  `SessionLogButton`, …); module list rows, chips and round checks
+  `SessionLogButton`, `PromptNew`, `PromptTitle`, `PromptBody`, `PromptSave`,
+  `PromptCancel`, `PromptBack`, `PromptDelete`, …); module list rows, chips and round
+  checks
   have descriptive automation names ("Toggle habit Drink water", "Take Vitamin D at
   12:35", "Add Water"), module toggles use `TogglePattern`, links and buttons use
   `InvokePattern`.
@@ -1172,6 +1233,12 @@ customization):
   send F11 again or close the window and watch `rightdock.log` for "Fullscreen app ended;
   releasing dock suppression." A maximized window has `WS_CAPTION`, so it must not
   suppress the dock.
+- **Prompts (1.13.0)** — the popup is titled "Prompts"; row actions are named
+  "Copy prompt <title>", "Edit prompt <title>" and "Delete prompt <title>" and stay
+  available for the second confirm click. Clipboard results are read with
+  `Get-Clipboard`; prompt rows are checked in `rightdock.db` (`Prompts`, schema v5).
+  The first dock click after launch may only activate the window in this environment,
+  so the popup check clicks the button twice.
 - **The focus mini timer is its own top-level window** titled "Focus timer", outside the
   dock's UIA tree, with automation IDs `MiniTimerTime`, `MiniTimerPinButton` and
   `MiniTimerCloseButton`. Drag checks use `SetCursorPos` + `mouse_event` while
@@ -1187,7 +1254,7 @@ customization):
   `settings.json`, the Run registry value, and the productivity tables (`Tasks`,
   `Reminders`, `Notes`, `FocusSessions`, `Habits`, `HabitLogs`, `Medications`,
   `MedicationSchedules`, `MedicationLogs`, `HealthLogs`, `BreathingSessions`,
-  `LearningGoals`, `LearningSessions`) directly from `rightdock.db`
+  `LearningGoals`, `LearningSessions`, `Prompts`) directly from `rightdock.db`
   with Python's `sqlite3` module.
 - Screen-break scheduling was exercised with both the persisted interval and a temporary
   1-minute interval, capturing the toast with `tools/watch-toast.ps1`; module config was

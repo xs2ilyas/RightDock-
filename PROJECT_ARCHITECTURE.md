@@ -1,9 +1,9 @@
 # RightDock — Project Architecture
 
-> Current release: **1.12.0** (launcher + Phase 1 infrastructure + Phase 2 productivity
+> Current release: **1.13.0** (launcher + Phase 1 infrastructure + Phase 2 productivity
 > modules + Phase 3 personal tracking + Phase 4 planning and insight + Phase 5 quick
 > tools and learning + Phase 6 hardening + Phase 7 bell sounds + Phase 8 focus mini
-> timer + Phase 9 system tray icon + fullscreen recovery + icon customization)
+> timer + Phase 9 system tray icon + fullscreen recovery + icon customization + Prompts)
 > Target direction: native Windows **Productivity & Life Management Dock** (see §11)
 
 RightDock is a single-process WPF application that renders a 50 px taskbar-like dock on
@@ -13,8 +13,8 @@ with dock-wide sizing and per-module glyph/color/size overrides, auto-hide with 
 reveal, and a six-page settings window; plus a productivity layer:
 SQLite persistence, a module manager with compact/expanded popups, a centralized
 scheduler, in-app notification cards, and the Dashboard, Focus, Tasks, Reminders, Notes,
-Habits, Medication, Health & Lifestyle, Calendar, Statistics, Quick Tools and Learning
-modules.
+Prompts, Habits, Medication, Health & Lifestyle, Calendar, Statistics, Quick Tools and
+Learning modules.
 
 All functionality is implemented in one WPF process. No WebViews, Electron, separate
 module executables, background services, or third-party UI frameworks are used.
@@ -68,6 +68,7 @@ RightDock/
 │  ├─ TaskStore.cs           Tasks CRUD, views, search, counts, ranges, recurrence-insert
 │  ├─ ReminderStore.cs       Reminders CRUD, snooze, completion, recurrence, date ranges
 │  ├─ NoteStore.cs           Notes CRUD, search, pin, categories, archive, timestamps
+│  ├─ PromptStore.cs         Prompts CRUD, newest-first listing and timestamps
 │  ├─ HabitStore.cs          Habits + log window, batches, day-range queries
 │  ├─ MedicationStore.cs     Medications, schedules, intake logs, occurrences by day
 │  ├─ HealthStore.cs         HealthLogs, metric definitions, day-range averages
@@ -92,7 +93,8 @@ RightDock/
 │  ├─ Calendar/              CalendarModule + month grid planner and agenda
 │  ├─ Statistics/            StatisticsModule + StatsChart + daily/weekly/monthly views
 │  ├─ QuickTools/            QuickToolsModule + note capture, breathing and screen breaks
-│  └─ Learning/              LearningModule + goals, sessions and progress views
+│  ├─ Learning/              LearningModule + goals, sessions and progress views
+│  └─ Prompts/               PromptsModule + list/copy/edit/delete popup
 ├─ Services/
 │  ├─ Log.cs                 Append-only log under %APPDATA%\RightDock\logs
 │  ├─ Scheduler.cs           Central timestamp-based scheduler (one DispatcherTimer)
@@ -386,6 +388,9 @@ breathing data is kept separate from Focus so it never distorts focus totals. Le
 reuses the version 1 `LearningGoals` and `LearningSessions` tables, with sessions linked
 by `GoalId` (`ON DELETE SET NULL`) so deleting a goal keeps its history. Version 4 (1.12.0)
 adds `ModuleSettings.IconKey`, `IconColor` and `IconSize` for per-module appearance.
+Version 5 (1.13.0) adds `Prompts` (`PromptId`, `Title`, `Body`, `CreatedUtc`,
+`UpdatedUtc`) with `IX_Prompts_Updated`; prompt text is stored separately from Notes and
+Quick Tools, so deleting a note never touches a prompt.
 
 `ModuleSettings` stores `IsEnabled`, `IsVisible`, `SortOrder`, `ConfigJson`, and the
 optional icon override columns (`IconKey`, `IconColor`, `IconSize`; 0 means "follow the
@@ -486,7 +491,9 @@ open the database while the old process is still shutting down; a duplicate star
   **119.8 MB working set, 69.9 MB private, 0.016 CPU seconds over 10 s, 409 handles,
   13 threads**; 1.11.1 idles at **117.0 MB working set, 63.4 MB private, 0.016 CPU
   seconds over 10 s, 436 handles, 10 threads**; 1.12.0 idles at **119.3 MB working set,
-  69.3 MB private, 0.016 CPU seconds over 10 s, 442 handles, 15 threads**. Bell streams are created on the first ring and cached per selected tone,
+  69.3 MB private, 0.016 CPU seconds over 10 s, 442 handles, 15 threads**; 1.13.0
+  (thirteen modules including Prompts) idles at **131.2 MB working set, 67.1 MB private,
+  0.016 CPU seconds over 10 s, 560 handles, 14 threads** on a 1920×1200 display. Bell streams are created on the first ring and cached per selected tone,
   so an idle session holds no audio buffers; the mini timer window is created only when a
   focus session starts and redraws on the existing 1 s focus tick; the tray icon has no
   timer and wakes only for shell messages (the on-demand WinForms notification-area stack
@@ -658,7 +665,7 @@ Key behaviors:
   finalized on activation so a crash/restart cannot leave an open timer. Preset and linked
   task are locked while running. Completion posts a toast that opens the expanded view and
   plays the three-ring bell. Starting a session also shows the `FocusMiniWindow` pill
-  (section 11.13), which is separate from the popup host.
+  (section 11.14), which is separate from the popup host.
 - **Tasks** complete-and-reschedule: when a recurring task is completed, the row is marked
   completed and a new occurrence is inserted from the due date, so history is preserved.
   Due dates are parsed from human-friendly input (`14:30`, `11/20 09:00`,
@@ -789,7 +796,29 @@ Key behaviors:
   All/Active/Completed; category chips are derived from the goal data. Week statistics
   start Monday and count sessions in the current week.
 
-### 11.11 Data tools and hardening (implemented in 1.8.0)
+### 11.11 Prompts module (implemented in 1.13.0)
+
+`PromptsModule` (id `prompts`, dock glyph `lucide:wand-sparkles`, registered after
+Learning) owns a `PromptStore` and a `Changed` event. It is the only module whose whole
+UI is the compact popup: `CreateCompactView` returns `PromptsCompactView` and no expanded
+view exists.
+
+| Aspect | Behavior |
+| --- | --- |
+| Data | `Prompts` rows ordered by `UpdatedUtc` DESC, limit 500; `PromptItem.DisplayTitle` falls back to "Untitled prompt" |
+| List | Count, inline status line and one row per prompt: title, updated time, one-line preview, **Copy** / **Edit** / **Delete** |
+| Editor | Same popup: title, multiline body, empty-text validation, **Save prompt**, **Cancel**, and **Delete** for existing prompts; **Back to list** discards changes |
+| Copy | `Clipboard.SetText` of the exact body with five 40 ms retries; success/failure shown inline |
+| Delete | Two-step in both row and editor ("Delete" → "Confirm delete" + hint); any other action disarms |
+| Keyboard | Esc closes the popup through the shared shell; Save and Cancel are explicit |
+
+Two-step delete is deliberate: a modal confirmation would deactivate the compact popup
+and the shared `ModulePopupWindow` would close it before the user could answer. The rows
+carry descriptive automation names for UIA (`Copy prompt <title>`, …), and the editor
+fields/buttons expose `PromptTitle`, `PromptBody`, `PromptSave`, `PromptCancel`,
+`PromptBack`, `PromptDelete`.
+
+### 11.12 Data tools and hardening (implemented in 1.8.0)
 
 Phase 6 adds no new productivity module; it hardens the platform and exposes data
 maintenance in Settings.
@@ -812,7 +841,7 @@ maintenance in Settings.
 - **Release assets** — deterministic `RightDock.ico`, portable ZIP, Inno Setup script,
   third-party notices and version/company metadata in the executable.
 
-### 11.12 Bell sounds (implemented in 1.9.0)
+### 11.13 Bell sounds (implemented in 1.9.0)
 
 Phase 7 adds audible alerts without shipping audio files.
 
@@ -833,7 +862,7 @@ Phase 7 adds audible alerts without shipping audio files.
   `settings.json` as `FocusSound`/`ReminderSound`, are validated against the catalog on
   load, and default to `classic`/`soft`.
 
-### 11.13 Focus mini timer (implemented in 1.10.0)
+### 11.14 Focus mini timer (implemented in 1.10.0)
 
 `Modules/Focus/FocusMiniWindow.xaml` is a borderless, transparent, topmost WPF window
 (176×64 DIP, `ShowInTaskbar=False`, `ShowActivated=False`) hosting a dark pill with a
@@ -853,7 +882,7 @@ module, not by the popup host, and is independent of the compact/expanded views.
   uses `ShutdownMode="OnMainWindowClose"` so an open pill cannot keep the process alive
   after the dock closes.
 
-### 11.14 System tray icon (implemented in 1.11.0)
+### 11.15 System tray icon (implemented in 1.11.0)
 
 `TrayIcon.cs` creates a WinForms `NotifyIcon` after the dock window is shown, carrying the
 executable's own icon (`ExtractAssociatedIcon`) and the tooltip "Right Dock". The icon
@@ -877,7 +906,7 @@ new package or process is involved.
 - Restart uses `Process.Start(exe, "--restart")` with the existing mutex handoff; Exit
   calls `Application.Shutdown()`. `App.OnExit` disposes the icon before the services.
 
-### 11.15 Settings evolution
+### 11.16 Settings evolution
 
 The settings window covers General, Appearance (global color plus the dock icon size),
 **Modules** (enable/disable, hide/show in dock, and the inline per-module icon, color and
@@ -887,7 +916,7 @@ timer has no settings page: its pin and close controls live on the pill itself.
 `settings.json` keys stay compatible and default safely; the window is 560×560 with six
 tabs.
 
-### 11.16 Module phases
+### 11.17 Module phases
 
 | Phase | Scope | Status |
 | --- | --- | --- |
@@ -902,8 +931,9 @@ tabs.
 | 9 | System tray icon with open, minimize to tray, restart and exit | ✔ Done ✔ Tested (1.11.0) |
 | 10 | Fullscreen suppression watchdog, tray restore guard, no overlap with fullscreen apps | ✔ Done ✔ Tested (1.11.1) |
 | 11 | Dock-wide icon size plus per-module glyph, color and size overrides | ✔ Done ✔ Tested (1.12.0) |
+| 12 | Prompts module: saved prompt list with copy, edit and delete in one popup | ✔ Done ✔ Tested (1.13.0) |
 
-### 11.17 Invariants for future work
+### 11.18 Invariants for future work
 
 1. The dock remains ~50 px wide, topmost, and reserves work area via AppBar.
 2. Existing pins, icons, colors and settings keep working without migration steps.
@@ -924,8 +954,8 @@ publish\RightDock.exe
 ```
 
 `tools\publish.ps1` writes `publish\` and the portable ZIP
-`dist\RightDock-1.11.1-win-x64.zip`; add `-Installer` to compile
-`dist\RightDock-1.11.1-setup.exe` with Inno Setup 6 (install it from
+`dist\RightDock-1.13.0-win-x64.zip`; add `-Installer` to compile
+`dist\RightDock-1.13.0-setup.exe` with Inno Setup 6 (install it from
 https://jrsoftware.org/isinfo.php first). Stop the running instance before republishing
 (the exe/dll are locked while running). `publish/` must include the SQLite native
 runtimes (`runtimes/win-x64/native/e_sqlite3.dll`); `dotnet publish` copies them

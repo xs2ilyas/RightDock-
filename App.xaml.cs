@@ -11,6 +11,7 @@ using RightDock.Modules.Health;
 using RightDock.Modules.Learning;
 using RightDock.Modules.Medication;
 using RightDock.Modules.Notes;
+using RightDock.Modules.Prompts;
 using RightDock.Modules.QuickTools;
 using RightDock.Modules.Reminders;
 using RightDock.Modules.Statistics;
@@ -61,6 +62,7 @@ namespace RightDock
                 _services.Modules.Register(new StatisticsModule());
                 _services.Modules.Register(new QuickToolsModule());
                 _services.Modules.Register(new LearningModule());
+                _services.Modules.Register(new PromptsModule());
                 _services.Start();
 
                 if (restore != null)

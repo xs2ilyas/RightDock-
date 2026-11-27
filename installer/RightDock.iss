@@ -3,7 +3,7 @@
 ; The published build is framework-dependent and requires the .NET 5 Desktop Runtime.
 
 #define MyAppName "Right Dock"
-#define MyAppVersion "1.12.0"
+#define MyAppVersion "1.13.0"
 #define MyAppPublisher "RightDock"
 #define MyAppExeName "RightDock.exe"
 

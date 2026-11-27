@@ -16,7 +16,7 @@ namespace RightDock.Data
             "Tasks", "TaskCategories", "Projects", "Reminders", "FocusSessions",
             "Habits", "HabitLogs", "Medications", "MedicationSchedules", "MedicationLogs",
             "HealthLogs", "Notes", "LearningGoals", "LearningSessions", "BreathingSessions",
-            "AppSettings", "ModuleSettings",
+            "AppSettings", "ModuleSettings", "Prompts",
         };
 
         private static readonly (int Version, string Sql)[] Migrations =
@@ -231,10 +231,20 @@ CREATE INDEX IF NOT EXISTS IX_BreathingSessions_Started ON BreathingSessions(Sta
 ALTER TABLE ModuleSettings ADD COLUMN IconKey TEXT;
 ALTER TABLE ModuleSettings ADD COLUMN IconColor TEXT;
 ALTER TABLE ModuleSettings ADD COLUMN IconSize INTEGER NOT NULL DEFAULT 0;
+"),
+            (5, @"
+CREATE TABLE IF NOT EXISTS Prompts (
+    PromptId TEXT PRIMARY KEY NOT NULL,
+    Title TEXT,
+    Body TEXT NOT NULL DEFAULT '',
+    CreatedUtc TEXT NOT NULL,
+    UpdatedUtc TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS IX_Prompts_Updated ON Prompts(UpdatedUtc);
 ")
         };
 
-        internal const int CurrentSchemaVersion = 4;
+        internal const int CurrentSchemaVersion = 5;
 
         private readonly object _gate = new object();
         private readonly string _path;
