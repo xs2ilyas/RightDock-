@@ -14,6 +14,7 @@ using RightDock.Modules.Notes;
 using RightDock.Modules.Prompts;
 using RightDock.Modules.QuickTools;
 using RightDock.Modules.Reminders;
+using RightDock.Modules.SmartClipboard;
 using RightDock.Modules.Statistics;
 using RightDock.Modules.Tasks;
 using RightDock.Services;
@@ -63,6 +64,7 @@ namespace RightDock
                 _services.Modules.Register(new QuickToolsModule());
                 _services.Modules.Register(new LearningModule());
                 _services.Modules.Register(new PromptsModule());
+                _services.Modules.Register(new SmartClipboardModule());
                 _services.Start();
 
                 if (restore != null)

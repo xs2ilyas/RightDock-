@@ -46,6 +46,12 @@ namespace RightDock.Modules
                 ModuleEntry entry = Find(moduleId);
                 if (entry != null) OpenExpanded(entry);
             };
+            _context.ToggleCompact = moduleId =>
+            {
+                ModuleEntry entry = Find(moduleId);
+                if (entry != null) ToggleCompact(entry, null);
+            };
+            _context.ClosePopup = moduleId => _popups.Close(moduleId);
             _context.RefreshModule = moduleId =>
             {
                 ModuleEntry entry = Find(moduleId);
@@ -191,6 +197,12 @@ namespace RightDock.Modules
             entry.State.IconSize = size;
             _store.Save(entry.State);
             DockItemsChanged?.Invoke();
+        }
+
+        internal void ToggleCompact(string moduleId)
+        {
+            ModuleEntry entry = Find(moduleId);
+            if (entry != null) ToggleCompact(entry, null);
         }
 
         internal void ToggleCompact(ModuleEntry entry, FrameworkElement anchor)

@@ -17,6 +17,8 @@ namespace RightDock.Data
             "Habits", "HabitLogs", "Medications", "MedicationSchedules", "MedicationLogs",
             "HealthLogs", "Notes", "LearningGoals", "LearningSessions", "BreathingSessions",
             "AppSettings", "ModuleSettings", "Prompts",
+            "ClipboardHistory", "Snippets", "SnippetCategories", "SnippetTags",
+            "SnippetTagAssignments",
         };
 
         private static readonly (int Version, string Sql)[] Migrations =
@@ -241,10 +243,54 @@ CREATE TABLE IF NOT EXISTS Prompts (
     UpdatedUtc TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS IX_Prompts_Updated ON Prompts(UpdatedUtc);
+"),
+            (6, @"
+CREATE TABLE IF NOT EXISTS ClipboardHistory (
+    EntryId TEXT PRIMARY KEY NOT NULL,
+    Content TEXT NOT NULL,
+    IsPinned INTEGER NOT NULL DEFAULT 0,
+    CreatedUtc TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS IX_ClipboardHistory_Created ON ClipboardHistory(CreatedUtc);
+CREATE INDEX IF NOT EXISTS IX_ClipboardHistory_Pinned ON ClipboardHistory(IsPinned, CreatedUtc);
+
+CREATE TABLE IF NOT EXISTS SnippetCategories (
+    CategoryId TEXT PRIMARY KEY NOT NULL,
+    Name TEXT NOT NULL,
+    CreatedUtc TEXT NOT NULL,
+    UpdatedUtc TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS UX_SnippetCategories_Name ON SnippetCategories(Name COLLATE NOCASE);
+
+CREATE TABLE IF NOT EXISTS Snippets (
+    SnippetId TEXT PRIMARY KEY NOT NULL,
+    Title TEXT NOT NULL,
+    Content TEXT NOT NULL DEFAULT '',
+    CategoryId TEXT REFERENCES SnippetCategories(CategoryId) ON DELETE SET NULL,
+    IsPinned INTEGER NOT NULL DEFAULT 0,
+    CreatedUtc TEXT NOT NULL,
+    UpdatedUtc TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS IX_Snippets_Updated ON Snippets(UpdatedUtc);
+CREATE INDEX IF NOT EXISTS IX_Snippets_Category ON Snippets(CategoryId);
+
+CREATE TABLE IF NOT EXISTS SnippetTags (
+    TagId TEXT PRIMARY KEY NOT NULL,
+    Name TEXT NOT NULL,
+    CreatedUtc TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS UX_SnippetTags_Name ON SnippetTags(Name COLLATE NOCASE);
+
+CREATE TABLE IF NOT EXISTS SnippetTagAssignments (
+    SnippetId TEXT NOT NULL REFERENCES Snippets(SnippetId) ON DELETE CASCADE,
+    TagId TEXT NOT NULL REFERENCES SnippetTags(TagId) ON DELETE CASCADE,
+    PRIMARY KEY (SnippetId, TagId)
+);
+CREATE INDEX IF NOT EXISTS IX_SnippetTagAssignments_Tag ON SnippetTagAssignments(TagId);
 ")
         };
 
-        internal const int CurrentSchemaVersion = 5;
+        internal const int CurrentSchemaVersion = 6;
 
         private readonly object _gate = new object();
         private readonly string _path;
@@ -452,6 +498,51 @@ CREATE INDEX IF NOT EXISTS IX_Prompts_Updated ON Prompts(UpdatedUtc);
                 using (SqliteDataReader reader = command.ExecuteReader())
                 {
                     return reader.Read() ? reader.GetValue(0) : null;
+                }
+            }
+        }
+
+        internal bool ExecuteTransaction(
+            IReadOnlyList<(string Sql, SqliteParameter[] Parameters)> statements)
+        {
+            if (statements == null || statements.Count == 0) return true;
+
+            lock (_gate)
+            {
+                if (_connection == null) return false;
+
+                try
+                {
+                    using (SqliteTransaction transaction = _connection.BeginTransaction())
+                    {
+                        foreach ((string sql, SqliteParameter[] parameters) in statements)
+                        {
+                            using (SqliteCommand command = _connection.CreateCommand())
+                            {
+                                command.Transaction = transaction;
+                                command.CommandText = sql;
+
+                                if (parameters != null)
+                                {
+                                    foreach (SqliteParameter parameter in parameters)
+                                    {
+                                        command.Parameters.Add(parameter);
+                                    }
+                                }
+
+                                command.ExecuteNonQuery();
+                            }
+                        }
+
+                        transaction.Commit();
+                    }
+
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Database transaction failed.", ex);
+                    return false;
                 }
             }
         }

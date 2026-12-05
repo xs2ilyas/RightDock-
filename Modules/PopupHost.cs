@@ -37,6 +37,7 @@ namespace RightDock.Modules
 
             ModulePopupWindow window = CreateWindow(module, view, expanded: false);
             window.SetAnchor(anchor);
+            window.Topmost = anchor == null;
             window.Closed += (_, __) => Remove(_compact, module.Id, window);
 
             _compact[module.Id] = window;
@@ -48,6 +49,10 @@ namespace RightDock.Modules
             if (anchor != null)
             {
                 window.PlaceBeside(anchor);
+            }
+            else
+            {
+                window.PlaceNearCursor();
             }
         }
 

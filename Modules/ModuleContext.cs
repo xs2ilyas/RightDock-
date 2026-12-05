@@ -28,6 +28,10 @@ namespace RightDock.Modules
 
         internal Action<string> OpenExpanded { get; set; }
 
+        internal Action<string> ToggleCompact { get; set; }
+
+        internal Action<string> ClosePopup { get; set; }
+
         internal Action<string> RefreshModule { get; set; }
 
         internal Func<string, string> LoadModuleConfig { get; set; }

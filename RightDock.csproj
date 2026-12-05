@@ -10,7 +10,7 @@
     <RootNamespace>RightDock</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Resources\RightDock.ico</ApplicationIcon>
-    <Version>1.13.0</Version>
+    <Version>1.14.0</Version>
     <Product>Right Dock</Product>
     <AssemblyTitle>Right Dock</AssemblyTitle>
     <Company>RightDock</Company>
@@ -19,6 +19,17 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="5.0.17" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RightDock.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="tests\**" />
+    <Page Remove="tests\**" />
+    <None Remove="tests\**" />
+    <EmbeddedResource Remove="tests\**" />
   </ItemGroup>
 
 </Project>

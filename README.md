@@ -1,10 +1,10 @@
 # Right Dock
 
-A native, single-process productivity dock for the right edge of Windows. Right Dock reserves a slim strip of the desktop next to the taskbar area, keeps your files and thirteen built-in productivity modules one click away, and gets out of the way with auto-hide.
+A native, single-process productivity dock for the right edge of Windows. Right Dock reserves a slim strip of the desktop next to the taskbar area, keeps your files and fourteen built-in productivity modules one click away, and gets out of the way with auto-hide.
 
 Built with WPF on .NET 5 — no WebView, no Electron, no background services, no network calls.
 
-> Current release: **1.13.0** — dock shell, thirteen modules, saved prompts, per-module icon/color/size customization, local SQLite storage, toggleable notifications, ten synthesized bell sounds, a draggable focus mini timer, a system tray icon, and reliable return from fullscreen apps.
+> Current release: **1.14.0** — dock shell, fourteen modules, clipboard history with human-like typing and reusable snippets, saved prompts, per-module icon/color/size customization, local SQLite storage, toggleable notifications, ten synthesized bell sounds, a draggable focus mini timer, a system tray icon, and reliable return from fullscreen apps.
 
 ## Highlights
 
@@ -13,7 +13,8 @@ Built with WPF on .NET 5 — no WebView, no Electron, no background services, no
 - **Auto-hide with edge reveal** — hover the rightmost 5 px of the screen to slide the dock in; it slides away after the cursor leaves. Fullscreen apps hide it automatically and it comes back when fullscreen ends, like the taskbar; menus and dialogs pause it.
 - **Pins with icons** — add `.exe`, `.lnk`, `.bat`, `.cmd`, `.msc` and `.appref-ms` files (multi-select), launch with a left click, remove from the right-click menu. Choose from **181 built-in Lucide outline glyphs** or drop your own `*.svg` into `%APPDATA%\RightDock\icons`.
 - **Icon customization** — pick a dock-wide icon size (20/26/30/34 px) in Appearance, then override the glyph, color and size of any single module from **Customize icon…** in Settings → Modules or the module's right-click menu. Overrides live in SQLite and can be reset per attribute or all at once; the Add, Settings and Close buttons keep their fixed size.
-- **Thirteen productivity modules** — focus sessions, tasks, reminders, notes, prompts, habits, medication, health, dashboard, calendar, statistics, quick tools and learning. Compact views sit beside the dock; most modules also open a full expanded window.
+- **Fourteen productivity modules** — focus sessions, tasks, reminders, notes, prompts, clipboard history with snippets, habits, medication, health, dashboard, calendar, statistics, quick tools and learning. Compact views sit beside the dock; most modules also open a full expanded window.
+- **Smart Clipboard** — every copied text lands in a persistent history with search, pins, copy-back, per-item delete and clear-all, plus a snippet library with categories and tags. **Type** sends any entry into the last focused app character by character with a human-like rhythm (Unicode key events, never paste), with pause/resume, stop and an Escape safety net. A Ctrl + Win chord — or a configurable alternative — opens the floating panel from anywhere.
 - **Saved prompts** — the Prompts module keeps reusable prompt text in SQLite. One popup lists everything saved with **Copy**, **Edit** and **Delete** per prompt; Copy puts the exact text on the clipboard, ready for any chat, editor or terminal.
 - **Focus mini timer** — starting a session pops a small 176×64 draggable pill at the bottom-right with the countdown, a pin button for always-on-top, and a close button. Its position and pin state persist in `settings.json`; time turns amber while paused.
 - **System tray icon** — the Right Dock icon sits in the notification area. Left-click brings the dock back; the right-click menu keeps the dock visible, minimizes it to the tray (releasing the reserved work area), restarts it, or exits cleanly.
@@ -32,6 +33,7 @@ Built with WPF on .NET 5 — no WebView, no Electron, no background services, no
 | **Reminders** | `bell` | One-time, daily, weekly and custom-day reminders with notes, snooze (5/10/30/60 min), history, and a single bell + toast when due. |
 | **Notes** | `notebook-pen` | Quick capture, pinning, categories, search, archive/restore, and one-click conversion into a task or reminder. |
 | **Prompts** | `wand-sparkles` | Saved reusable prompts in a single popup: add, copy to the clipboard, edit or two-click delete, newest first, kept across restarts. |
+| **Smart Clipboard** | `clipboard-list` | Clipboard history with search, pins, copy-back and clear-all; a snippet library with categories and tags; and a human-like Unicode typing engine with pause, stop and a floating panel triggered by Ctrl + Win. |
 | **Habits** | `target` | Ten seeded starter habits, custom boolean/counter/duration habits, streaks, and a last-7-days matrix. |
 | **Medication** | `pill` | Medications with multiple dose times and weekday/weekend rules, pending/taken/skipped/snoozed/missed states, and scheduled dose reminders. |
 | **Health & Lifestyle** | `heart-pulse` | Eight daily metrics (water, meals, sleep, activity, vegetables, fruits, relaxation, weight) with ring views and 7-day trends. |
@@ -73,6 +75,7 @@ The script writes `publish\` and `dist\RightDock-<version>-win-x64.zip`. Add `-S
 - **Change the icon** — the picker offers 181 categories icons, live search by name or category, a **This app** reset, and any SVGs you place in `%APPDATA%\RightDock\icons`.
 - **Open a module** — left-click its icon; the compact view opens beside the dock, and the expand button opens the full window. Toasts open the dashboard when clicked.
 - **Prompts** — click the wand icon to list saved prompts. **+ New** saves a title and prompt text; **Copy** puts the prompt body on the clipboard; **Edit** reopens the prompt; **Delete** asks for a second confirming click. The list survives restarts.
+- **Smart Clipboard** — click the clipboard icon, or press **Ctrl + Win** (configurable in its settings) from any app, to open the floating panel beside the pointer. History lists copied text newest first with **Copy**, **Type**, **Save** (as a snippet), **Pin** and a two-click **Delete**; **Clear all** needs a confirming click. **Type** sends an entry into the last focused app with a 1–5 s countdown and a pausable, stoppable status pill; Escape also stops. **Full manager** opens the History, Snippets and Settings tabs, where the snippet editor, categories, tags, search and typing options live.
 - **Focus timer** — start a focus session and the mini timer appears at the bottom-right. Drag it anywhere by its body; the pin button toggles always-on-top; X hides it while the session keeps running. It returns on the next Start and disappears on reset or completion.
 - **Tray icon** — left-click the Right Dock icon in the notification area to bring the dock back. Right-click for **Open Right Dock**, **Minimize to tray** (releases the reserved work area until restored), **Restart Right Dock** and **Exit Right Dock**.
 - **Auto-hide** — hover the right edge of the screen to reveal the dock. Turn it off in Settings → General if you prefer it always visible.
@@ -104,6 +107,7 @@ All data stays under `%APPDATA%\RightDock`:
 | `restore-staging\`, `restore.pending` | Short-lived restore state |
 
 There is no telemetry, no account, and no network access anywhere in the application.
+Clipboard history and snippet text stay in `rightdock.db`; their contents are never written to the log.
 
 **Backup** creates one zip with the database, pins, settings and custom icons. **Restore** validates the archive, keeps a safety copy of the current database, stages the files, and restarts Right Dock with `--restart` to apply them. Safely stop the app from Settings instead of killing the process.
 
@@ -125,7 +129,7 @@ RightDock/
 ├─ DockServices.cs            Composition root (settings, data, scheduler, …)
 ├─ Data/                      SQLite database, stores, backup/restore service
 ├─ Services/                  Scheduler, notification service, logging, bell synthesis/playback
-├─ Modules/                   Module manager, popup host, shared theme, thirteen modules
+├─ Modules/                   Module manager, popup host, shared theme, fourteen modules
 ├─ Resources/                 App icon and shared assets
 ├─ installer/RightDock.iss    Inno Setup 6 per-user installer script
 └─ tools/                     Publish, UIA testing, profiling, stress, icon helpers
@@ -159,6 +163,7 @@ Right Dock is designed to stay small while idle. Measured on Windows 11 (2560×1
 | 1.11.1 (fullscreen recovery fix, idle) | 117.0 MB | 63.4 MB | 0.016 s over 10 s | 436 / 10 |
 | 1.12.0 (module icon customization, idle) | 119.3 MB | 69.3 MB | 0.016 s over 10 s | 442 / 15 |
 | 1.13.0 (thirteen modules incl. Prompts, idle; 1920×1200) | 131.2 MB | 67.1 MB | 0.016 s over 10 s | 560 / 14 |
+| 1.14.0 (fourteen modules incl. Smart Clipboard, idle) | 121.8 MB | 64.6 MB | 0.031 s over 30 s | 499 / 15 |
 
 A 27-cycle UI stress run across all modules plateaued at roughly 111 MB private / 163 MB working set with flat handle, GDI and USER counts, confirming popups are reclaimed.
 
@@ -194,6 +199,7 @@ A 27-cycle UI stress run across all modules plateaued at roughly 111 MB private 
 | 1.11.1 | Fullscreen recovery: dock returns after fullscreen videos, never overlaps them |
 | 1.12.0 | Dock-wide icon size plus per-module icon, color and size overrides |
 | 1.13.0 | Prompts module: save, copy, edit and delete reusable prompt text |
+| 1.14.0 | Smart Clipboard: clipboard history, snippets, human-like Unicode typing, Ctrl + Win panel |
 
 ## Known limitations
 
@@ -202,6 +208,8 @@ A 27-cycle UI stress run across all modules plateaued at roughly 111 MB private 
 - The dock targets the primary monitor on the right edge; it is not a multi-monitor-per-dock app.
 - Module icons support individual glyph, color and size overrides; pinned apps follow the dock-wide icon size and color (a pin's glyph can still be changed from its menu).
 - Prompts copy to the clipboard only; Right Dock does not paste into the focused app. Prompt search, tags and folders are not implemented yet.
+- Smart Clipboard monitors **text** copies only; images, files and rich clipboard formats are ignored, and whitespace-only or repeated consecutive copies are skipped by design.
+- The typing engine uses `SendInput`, so Windows integrity levels apply: Right Dock cannot type into a window that runs elevated unless Right Dock itself runs elevated. If the target window loses focus mid-job, typing stops with a visible error rather than continuing into another app.
 - Published builds are win-x64 only.
 - The installer requires Inno Setup 6 to build; it is not committed as a binary.
 

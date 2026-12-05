@@ -75,6 +75,21 @@ if ($Action -eq "keys") {
     exit 0
 }
 
+if ($Action -eq "selectglobal") {
+    $nameCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $Name)
+    $typeCond1 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ComboBoxItem)
+    $typeCond2 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)
+    $typeCond = New-Object System.Windows.Automation.OrCondition($typeCond1, $typeCond2)
+    $cond = New-Object System.Windows.Automation.AndCondition($nameCond, $typeCond)
+    $el = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+    if (-not $el) { Write-Output "global element not found (name=$Name)"; exit 1 }
+    $pattern = $null
+    if ($el.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$pattern)) {
+        $pattern.Select(); Write-Output "selected global"; exit 0
+    }
+    Write-Output "no selection item pattern"; exit 1
+}
+
 if ($Action -eq "invokeglobal" -or $Action -eq "clickglobal") {
     $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $Name)
     $el = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
@@ -204,6 +219,38 @@ if ($Action -eq "click") {
     [Win32.U]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
     Write-Output ("clicked at " + $x + "," + $y)
     exit 0
+}
+
+if ($Action -eq "get") {
+    $pattern = $null
+    if ($el.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) {
+        Write-Output ("value=[" + $pattern.Current.Value + "]"); exit 0
+    }
+    Write-Output "no value pattern"; exit 1
+}
+
+if ($Action -eq "setcombo") {
+    $ec = $null
+    if ($el.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$ec)) {
+        $ec.Expand()
+        Start-Sleep -Milliseconds 600
+    }
+    $nameCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $Value)
+    $typeCond1 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)
+    $typeCond2 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ComboBoxItem)
+    $typeCond = New-Object System.Windows.Automation.OrCondition($typeCond1, $typeCond2)
+    $cond = New-Object System.Windows.Automation.AndCondition($nameCond, $typeCond)
+    $items = [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
+    foreach ($item in $items) {
+        $si = $null
+        if ($item.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$si)) {
+            $si.Select()
+            Write-Output ("selected " + $Value)
+            exit 0
+        }
+    }
+    Write-Output ("combo item not found: " + $Value)
+    exit 1
 }
 
 if ($Action -eq "set") {

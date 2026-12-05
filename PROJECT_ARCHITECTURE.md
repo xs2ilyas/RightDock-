@@ -1,9 +1,10 @@
 # RightDock — Project Architecture
 
-> Current release: **1.13.0** (launcher + Phase 1 infrastructure + Phase 2 productivity
+> Current release: **1.14.0** (launcher + Phase 1 infrastructure + Phase 2 productivity
 > modules + Phase 3 personal tracking + Phase 4 planning and insight + Phase 5 quick
 > tools and learning + Phase 6 hardening + Phase 7 bell sounds + Phase 8 focus mini
-> timer + Phase 9 system tray icon + fullscreen recovery + icon customization + Prompts)
+> timer + Phase 9 system tray icon + fullscreen recovery + icon customization + Prompts
+> + Smart Clipboard)
 > Target direction: native Windows **Productivity & Life Management Dock** (see §11)
 
 RightDock is a single-process WPF application that renders a 50 px taskbar-like dock on
@@ -13,8 +14,8 @@ with dock-wide sizing and per-module glyph/color/size overrides, auto-hide with 
 reveal, and a six-page settings window; plus a productivity layer:
 SQLite persistence, a module manager with compact/expanded popups, a centralized
 scheduler, in-app notification cards, and the Dashboard, Focus, Tasks, Reminders, Notes,
-Prompts, Habits, Medication, Health & Lifestyle, Calendar, Statistics, Quick Tools and
-Learning modules.
+Prompts, Smart Clipboard, Habits, Medication, Health & Lifestyle, Calendar, Statistics,
+Quick Tools and Learning modules.
 
 All functionality is implemented in one WPF process. No WebViews, Electron, separate
 module executables, background services, or third-party UI frameworks are used.
@@ -69,6 +70,8 @@ RightDock/
 │  ├─ ReminderStore.cs       Reminders CRUD, snooze, completion, recurrence, date ranges
 │  ├─ NoteStore.cs           Notes CRUD, search, pin, categories, archive, timestamps
 │  ├─ PromptStore.cs         Prompts CRUD, newest-first listing and timestamps
+│  ├─ ClipboardStore.cs      ClipboardHistory rows, retention with pins, search, dedupe
+│  ├─ SnippetStore.cs        Snippets, categories and tags CRUD, filters, assignments
 │  ├─ HabitStore.cs          Habits + log window, batches, day-range queries
 │  ├─ MedicationStore.cs     Medications, schedules, intake logs, occurrences by day
 │  ├─ HealthStore.cs         HealthLogs, metric definitions, day-range averages
@@ -94,14 +97,21 @@ RightDock/
 │  ├─ Statistics/            StatisticsModule + StatsChart + daily/weekly/monthly views
 │  ├─ QuickTools/            QuickToolsModule + note capture, breathing and screen breaks
 │  ├─ Learning/              LearningModule + goals, sessions and progress views
-│  └─ Prompts/               PromptsModule + list/copy/edit/delete popup
+│  ├─ Prompts/               PromptsModule + list/copy/edit/delete popup
+│  └─ SmartClipboard/        SmartClipboardModule + panel, manager and settings views
 ├─ Services/
 │  ├─ Log.cs                 Append-only log under %APPDATA%\RightDock\logs
 │  ├─ Scheduler.cs           Central timestamp-based scheduler (one DispatcherTimer)
 │  ├─ NotificationService.cs In-app notification coordinator (enabled flag, stacking)
 │  ├─ SoundService.cs        Bell playback, triple/single ring sequencing, preview cache
 │  ├─ BellSynth.cs           Ten synthesized bell timbres rendered to in-memory PCM WAV
-│  └─ ToastWindow.cs         Borderless layered notification card
+│  ├─ ToastWindow.cs         Borderless layered notification card
+│  ├─ ClipboardMonitorService.cs  WM_CLIPBOARDUPDATE listener + text read with retries
+│  ├─ ForegroundTracker.cs   Event-driven last-external-window tracking + process names
+│  ├─ GlobalKeyboardHookService.cs  One dispatch-only low-level hook for chord/Escape
+│  ├─ TypingEngine.cs        SendInput Unicode typing with countdown, pause, cancel
+│  ├─ TypingTiming.cs        Interval clamps, random variation and pause policy
+│  └─ TypingStatusWindow.xaml/.cs  Non-activating typing pill (pause/resume/stop)
 ├─ app.manifest              asInvoker, Win10/11 supportedOS, PerMonitorV2
 ├─ RightDock.csproj          Build configuration
 ├─ tools/
@@ -109,12 +119,15 @@ RightDock/
 │  ├─ lucide-icon-nodes.json Lucide source data (icon name → SVG nodes)
 │  ├─ make-icon.ps1          Draws and writes the multi-size app icon (Resources\RightDock.ico)
 │  ├─ ui.ps1                 UIA test helper: list/inspect/invoke/click/expand/select/shot
+│  ├─ chord.ps1              Sends a keyboard chord for hotkey tests
+│  ├─ foreground.ps1         Prints or sets the foreground window
 │  ├─ watch-toast.ps1        Polls for notification cards and can click them
 │  ├─ close-dock.ps1         Graceful WM_CLOSE of the running dock
 │  ├─ measure.ps1            Process CPU/RAM/handle profiling sample
 │  ├─ stress-ui.ps1          Repeated module popup open/close with leak metrics
 │  └─ publish.ps1            Release publish, portable ZIP and optional Inno Setup compile
 ├─ Resources/RightDock.ico   Application icon (PNG entries 16–256 px)
+├─ tests/RightDock.Tests/    Console unit harness (schema, stores, config, timing, preview)
 ├─ installer/RightDock.iss   Inno Setup 6 installer definition
 ├─ THIRD-PARTY-NOTICES.md    Lucide, Feather, Microsoft.Data.Sqlite and SQLite notices
 ├─ PROJECT_ARCHITECTURE.md   This document
@@ -390,7 +403,13 @@ by `GoalId` (`ON DELETE SET NULL`) so deleting a goal keeps its history. Version
 adds `ModuleSettings.IconKey`, `IconColor` and `IconSize` for per-module appearance.
 Version 5 (1.13.0) adds `Prompts` (`PromptId`, `Title`, `Body`, `CreatedUtc`,
 `UpdatedUtc`) with `IX_Prompts_Updated`; prompt text is stored separately from Notes and
-Quick Tools, so deleting a note never touches a prompt.
+Quick Tools, so deleting a note never touches a prompt. Version 6 (1.14.0) adds
+`ClipboardHistory` (`EntryId`, `Content`, `IsPinned`, `CreatedUtc`; indexes on
+`CreatedUtc` and `(IsPinned, CreatedUtc)`), `SnippetCategories` (case-insensitive unique
+`Name`), `Snippets` (`CategoryId` `ON DELETE SET NULL`, indexes on `UpdatedUtc` and
+`CategoryId`), `SnippetTags` (unique case-insensitive `Name`) and
+`SnippetTagAssignments` (composite key, cascading from snippets and tags). All five join
+`Database.KnownTables`; existing rows are preserved and snippets are never auto-deleted.
 
 `ModuleSettings` stores `IsEnabled`, `IsVisible`, `SortOrder`, `ConfigJson`, and the
 optional icon override columns (`IconKey`, `IconColor`, `IconSize`; 0 means "follow the
@@ -434,7 +453,7 @@ A backup is one ZIP chosen by the user (default name
 Create validates the copy (`PRAGMA integrity_check`, schema range 1…current) before
 zipping, so a corrupt archive is never produced. `InspectBackup` extracts the database
 to a temp folder, re-validates it and returns a summary used by the confirmation dialog
-(`schema v4 · 4.2 MB · 1,234 rows`).
+(`schema v6 · 4.2 MB · 1,234 rows`).
 
 Restore is staged, not applied live: `StageRestore` extracts entries with a path-traversal
 guard, validates the staged database and JSON, then writes `restore.pending`. The settings
@@ -493,7 +512,10 @@ open the database while the old process is still shutting down; a duplicate star
   seconds over 10 s, 436 handles, 10 threads**; 1.12.0 idles at **119.3 MB working set,
   69.3 MB private, 0.016 CPU seconds over 10 s, 442 handles, 15 threads**; 1.13.0
   (thirteen modules including Prompts) idles at **131.2 MB working set, 67.1 MB private,
-  0.016 CPU seconds over 10 s, 560 handles, 14 threads** on a 1920×1200 display. Bell streams are created on the first ring and cached per selected tone,
+  0.016 CPU seconds over 10 s, 560 handles, 14 threads** on a 1920×1200 display; 1.14.0
+  (fourteen modules including Smart Clipboard, clipboard listener, hooks and foreground
+  tracker active) idles at **121.8 MB working set, 64.6 MB private, 0.031 CPU seconds
+  over 30 s, 499 handles, 15 threads** on a 2560×1600 @125 % display. Bell streams are created on the first ring and cached per selected tone,
   so an idle session holds no audio buffers; the mini timer window is created only when a
   focus session starts and redraws on the existing 1 s focus tick; the tray icon has no
   timer and wakes only for shell messages (the on-demand WinForms notification-area stack
@@ -665,7 +687,7 @@ Key behaviors:
   finalized on activation so a crash/restart cannot leave an open timer. Preset and linked
   task are locked while running. Completion posts a toast that opens the expanded view and
   plays the three-ring bell. Starting a session also shows the `FocusMiniWindow` pill
-  (section 11.14), which is separate from the popup host.
+  (section 11.15), which is separate from the popup host.
 - **Tasks** complete-and-reschedule: when a recurring task is completed, the row is marked
   completed and a new occurrence is inserted from the due date, so history is preserved.
   Due dates are parsed from human-friendly input (`14:30`, `11/20 09:00`,
@@ -818,7 +840,33 @@ carry descriptive automation names for UIA (`Copy prompt <title>`, …), and the
 fields/buttons expose `PromptTitle`, `PromptBody`, `PromptSave`, `PromptCancel`,
 `PromptBack`, `PromptDelete`.
 
-### 11.12 Data tools and hardening (implemented in 1.8.0)
+### 11.12 Smart Clipboard module (implemented in 1.14.0)
+
+`SmartClipboardModule` (id `smart-clipboard`, dock glyph `lucide:clipboard-list`,
+registered last, after Prompts) owns two stores and four services: `ClipboardStore`,
+`SnippetStore`, `ClipboardMonitorService`, `ForegroundTracker`,
+`GlobalKeyboardHookService` and `TypingEngine`. `Activate` starts monitoring, the
+foreground tracker and the hook; `Deactivate` stops the typing job, closes the pill and
+disposes all three. Configuration loads/saves through the module config JSON, is
+normalised on every load/save, and the settings view lives inside the module.
+
+| Aspect | Behavior |
+| --- | --- |
+| Capture | Hidden `HwndSource` + `AddClipboardFormatListener`; `WM_CLIPBOARDUPDATE` reads text with five 40 ms retries, ignores whitespace, skips a copy identical to the newest row (ordinal), honours excluded process names and the monitoring toggle. App-initiated copies call `SuppressNextCapture(600 ms)` |
+| History | Newest first, pinned-first ordering, `LIKE` search with `ESCAPE`, limit 10–500 (100 default). Retention deletes only the oldest **unpinned** rows; Clear removes everything after a confirming click |
+| Snippets | Title derived from the first line when blank; category (`ON DELETE SET NULL`), multiple tags via assignments, pin, search over title+content, category/tag filters, duplicate, two-click delete. Saving from history copies the content and leaves the entry untouched. Six categories are seeded on first use |
+| Shortcut | One `WH_KEYBOARD_LL` hook detects the modifier-only chord (`Ctrl + Win` default; Ctrl+Alt+V / Ctrl+Shift+V / Alt+Shift+V / Ctrl+Alt+C alternatives), fires once per chord press, and reports Escape. It never swallows keys and only posts dispatcher work. `ToggleCompact` opens/closes the panel; Escape stops a running job first |
+| Typing | `SendInput` with `KEYEVENTF_UNICODE` per UTF-16 code unit (surrogate pairs intact), CR skipped, LF → `VK_RETURN`, TAB → `VK_TAB`. Optional 1–5 s countdown, interval 10–500 ms with random variation, punctuation/sentence/paragraph/word pauses. Pause uses `ManualResetEventSlim`; stop uses `CancellationTokenSource`; each character re-checks the same-process foreground target and fails visibly on focus loss. One job at a time; Right Dock's own windows are never targets |
+| Status pill | `TypingStatusWindow` is a `WS_EX_NOACTIVATE` topmost window titled "Smart Clipboard typing" with Pause/Resume and Stop; it auto-closes 2.2 s after Completed/Stopped/Failed. Real mouse clicks are used in UIA tests because `Invoke` would activate RightDock and trip the focus guard |
+| UI | Compact panel: header, Full manager, Settings, search, History/Snippets chips, Clear all, previews with time and pins, and per-row Copy / Type / Save / Pin / Delete. Expanded manager: History (search, expand long text, clear), Snippets (search, category strip with add/rename/delete, tag filter, editor with title/content/category/tags/pin, duplicate) and Settings (general / typing / interface) |
+| Privacy | Text only; no network; clipboard and snippet contents are never logged; exclusions and the monitoring toggle can silence capture entirely, and disabling the module stops the listener and hook |
+
+Log lines record counts, states, target process names and error kinds — never clipboard
+or snippet content. The unit harness (`tests/RightDock.Tests`) covers schema v6, retention
+with pins, snippet CRUD and filters, config normalisation, timing math and preview
+formatting.
+
+### 11.13 Data tools and hardening (implemented in 1.8.0)
 
 Phase 6 adds no new productivity module; it hardens the platform and exposes data
 maintenance in Settings.
@@ -830,7 +878,7 @@ maintenance in Settings.
 - **Data & Backup tab** (`SettingsWindow`) — shows the database path, schema, size and row
   total; "Open data folder", "Run integrity check", "Create backup…", "Restore backup…",
   "Copy diagnostics". Status lines turn green on success and red on failure. The About row
-  reads `RightDock <version> · .NET 5 · schema v4`.
+  reads `RightDock <version> · .NET 5 · schema v6`.
 - **Restart flow** — restore stages the archive, then `Process.Start(exe, "--restart")`
   and `Application.Shutdown()`. The new process waits on the instance mutex and applies
   the staged restore before opening SQLite, so no module ever sees a replaced database.
@@ -841,7 +889,7 @@ maintenance in Settings.
 - **Release assets** — deterministic `RightDock.ico`, portable ZIP, Inno Setup script,
   third-party notices and version/company metadata in the executable.
 
-### 11.13 Bell sounds (implemented in 1.9.0)
+### 11.14 Bell sounds (implemented in 1.9.0)
 
 Phase 7 adds audible alerts without shipping audio files.
 
@@ -862,7 +910,7 @@ Phase 7 adds audible alerts without shipping audio files.
   `settings.json` as `FocusSound`/`ReminderSound`, are validated against the catalog on
   load, and default to `classic`/`soft`.
 
-### 11.14 Focus mini timer (implemented in 1.10.0)
+### 11.15 Focus mini timer (implemented in 1.10.0)
 
 `Modules/Focus/FocusMiniWindow.xaml` is a borderless, transparent, topmost WPF window
 (176×64 DIP, `ShowInTaskbar=False`, `ShowActivated=False`) hosting a dark pill with a
@@ -882,7 +930,7 @@ module, not by the popup host, and is independent of the compact/expanded views.
   uses `ShutdownMode="OnMainWindowClose"` so an open pill cannot keep the process alive
   after the dock closes.
 
-### 11.15 System tray icon (implemented in 1.11.0)
+### 11.16 System tray icon (implemented in 1.11.0)
 
 `TrayIcon.cs` creates a WinForms `NotifyIcon` after the dock window is shown, carrying the
 executable's own icon (`ExtractAssociatedIcon`) and the tooltip "Right Dock". The icon
@@ -906,17 +954,19 @@ new package or process is involved.
 - Restart uses `Process.Start(exe, "--restart")` with the existing mutex handoff; Exit
   calls `Application.Shutdown()`. `App.OnExit` disposes the icon before the services.
 
-### 11.16 Settings evolution
+### 11.17 Settings evolution
 
 The settings window covers General, Appearance (global color plus the dock icon size),
 **Modules** (enable/disable, hide/show in dock, and the inline per-module icon, color and
 size editor), **Notifications** (master toggle, test card, bell pickers and previews),
 **Data** (diagnostics, backup, restore, copy diagnostics) and **Startup**. The focus mini
 timer has no settings page: its pin and close controls live on the pill itself.
+Smart Clipboard renders its own settings (general, typing engine, interface) inside its
+expanded manager, because the generic per-module settings host is still reserved.
 `settings.json` keys stay compatible and default safely; the window is 560×560 with six
 tabs.
 
-### 11.17 Module phases
+### 11.18 Module phases
 
 | Phase | Scope | Status |
 | --- | --- | --- |
@@ -932,8 +982,9 @@ tabs.
 | 10 | Fullscreen suppression watchdog, tray restore guard, no overlap with fullscreen apps | ✔ Done ✔ Tested (1.11.1) |
 | 11 | Dock-wide icon size plus per-module glyph, color and size overrides | ✔ Done ✔ Tested (1.12.0) |
 | 12 | Prompts module: saved prompt list with copy, edit and delete in one popup | ✔ Done ✔ Tested (1.13.0) |
+| 13 | Smart Clipboard: history, snippets, human-like Unicode typing, Ctrl + Win panel | ✔ Done ✔ Tested (1.14.0) |
 
-### 11.18 Invariants for future work
+### 11.19 Invariants for future work
 
 1. The dock remains ~50 px wide, topmost, and reserves work area via AppBar.
 2. Existing pins, icons, colors and settings keep working without migration steps.
@@ -954,8 +1005,8 @@ publish\RightDock.exe
 ```
 
 `tools\publish.ps1` writes `publish\` and the portable ZIP
-`dist\RightDock-1.13.0-win-x64.zip`; add `-Installer` to compile
-`dist\RightDock-1.13.0-setup.exe` with Inno Setup 6 (install it from
+`dist\RightDock-1.14.0-win-x64.zip`; add `-Installer` to compile
+`dist\RightDock-1.14.0-setup.exe` with Inno Setup 6 (install it from
 https://jrsoftware.org/isinfo.php first). Stop the running instance before republishing
 (the exe/dll are locked while running). `publish/` must include the SQLite native
 runtimes (`runtimes/win-x64/native/e_sqlite3.dll`); `dotnet publish` copies them

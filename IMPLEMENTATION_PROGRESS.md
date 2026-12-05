@@ -1,6 +1,6 @@
 # RightDock — Implementation Progress
 
-> Release **1.13.0** — launcher + Phase 1 infrastructure + Phase 2 productivity modules
+> Release **1.14.0** — launcher + Phase 1 infrastructure + Phase 2 productivity modules
 > (Focus, Tasks, Reminders, Notes) + Phase 3 personal tracking (Habits, Medication,
 > Health & Lifestyle) + Phase 4 planning and insight (Dashboard, Notes manager, Calendar,
 > Statistics) + Phase 5 quick tools and learning (Quick Tools, Learning) + Phase 6
@@ -9,9 +9,10 @@
 > Phase 8 focus mini timer (draggable pill with pin and close) + Phase 9 system tray
 > icon (open, minimize, restart, exit) + fullscreen recovery (dock returns after videos) +
 > icon customization (dock-wide icon size, per-module glyph/color/size overrides) +
-> Prompts module (saved prompts with copy, edit and delete) complete.
-> Next up: post-1.13 maintenance (see §19 known limitations).
-> Last updated: 2026-11-27.
+> Prompts module (saved prompts with copy, edit and delete) + Smart Clipboard module
+> (clipboard history, snippets, human-like Unicode typing, Ctrl + Win panel) complete.
+> Next up: post-1.14 maintenance (see §20 known limitations).
+> Last updated: 2026-12-05.
 
 Status legend: **✔ Done** · **✔ Tested** (verified on a live Windows 11 session) ·
 **◻ Pending** · **△ Partial**
@@ -37,6 +38,7 @@ Status legend: **✔ Done** · **✔ Tested** (verified on a live Windows 11 ses
 | v1.11.1 | Fullscreen recovery: reliable return after fullscreen apps, no video overlap | ✔ Done ✔ Tested |
 | v1.12.0 | Icon customization: dock-wide icon size, per-module glyph, color and size overrides | ✔ Done ✔ Tested |
 | v1.13.0 | Prompts module: saved prompt list with copy, edit and delete in one popup | ✔ Done ✔ Tested |
+| v1.14.0 | Smart Clipboard: clipboard history, snippet library with categories and tags, human-like Unicode typing, Ctrl + Win floating panel | ✔ Done ✔ Tested |
 | Docs | Architecture, progress, changelog, README, GitHub repository | ✔ Done |
 
 ---
@@ -928,7 +930,135 @@ again ("comes and goes"). Only a restart recovered.
 
 ---
 
-## 17. Documentation and repository (completed)
+## 17. v1.14.0 — Smart Clipboard (completed, tested)
+
+### Model and stores
+- **Schema version 6** — one transactional migration adds `ClipboardHistory`
+  (`EntryId` key, `Content`, `IsPinned`, `CreatedUtc`; indexes on `CreatedUtc` and
+  `(IsPinned, CreatedUtc)`), `SnippetCategories` (`CategoryId` key, case-insensitive
+  unique `Name`), `Snippets` (`SnippetId` key, `Title`, `Content`, nullable `CategoryId`
+  with `ON DELETE SET NULL`, `IsPinned`, timestamps; indexes on `UpdatedUtc` and
+  `CategoryId`), `SnippetTags` (unique case-insensitive `Name`) and
+  `SnippetTagAssignments` (composite key, cascading deletes to snippets and tags).
+  All five join `Database.KnownTables` so backup inspection and restore validation
+  count them. Existing tables and rows are untouched; snippets are never auto-deleted.
+- `Data/ClipboardStore.cs` — limits 10–500 (default 100). `Add` inserts then
+  `EnforceLimit` deletes only the oldest **unpinned** rows above the limit; pinned
+  entries are exempt. `Latest` feeds consecutive-duplicate detection (ordinal compare,
+  so exact Unicode is preserved). `Query` searches with escaped `LIKE` and orders
+  pinned-first then newest. `Clear` is an explicit user action and removes everything,
+  pins included. Contents are never logged.
+- `Data/SnippetStore.cs` — full snippet CRUD with title derivation from the first line
+  (60-char cap), categories (six seeded, add/rename/delete, case-insensitive unique
+  names), tags (`FindOrCreateTag`, deduplicated assignments), search over title and
+  content, category/tag filters, pinning, duplication (" copy" suffix, unpinned), and
+  batch tag attachment. Saves run as one transaction; assignments are replaced on
+  update and cascade on delete.
+
+### Services
+- `Services/ClipboardMonitorService.cs` — a hidden `HwndSource` calls
+  `AddClipboardFormatListener`; `WM_CLIPBOARDUPDATE` triggers a text read through
+  `Clipboard.GetText` with five 40 ms retries while another process holds the lock.
+  Empty or whitespace text is ignored. `SuppressNextCapture(600 ms)` lets the module's
+  own Copy actions avoid re-capturing. No polling.
+- `Services/ForegroundTracker.cs` — `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)` keeps
+  the last focused external window so typing knows where to go, with
+  `IsExternalWindow` excluding Right Dock's own process and helper windows, plus
+  process-name lookup for exclusions.
+- `Services/GlobalKeyboardHookService.cs` — one `WH_KEYBOARD_LL` hook for the whole app.
+  It detects the modifier-only chord (`Ctrl + Win` by default) that `RegisterHotKey`
+  cannot express, canonicalises left/right modifier keys, fires once per chord press,
+  reports Escape, and **never swallows keys** — the callback only queues dispatcher
+  work. `SetChord` swaps the active chord without reinstalling the hook.
+- `Services/TypingEngine.cs` — per-character `SendInput` with `KEYEVENTF_UNICODE`
+  (surrogate pairs sent as-is), never paste. A 1–5 s countdown precedes typing;
+  `ManualResetEventSlim` pause/resume and a `CancellationTokenSource` stop. Each
+  character re-checks that the target window is still the foreground of the same
+  process; otherwise the job fails with a visible message. `\r` is skipped (CRLF→LF),
+  `\n` sends `VK_RETURN`, `\t` sends `VK_TAB`. Progress is dispatched to the UI thread;
+  terminal logs record counts and state only, never content.
+- `Services/TypingStatusWindow.xaml(.cs)` — a 300-ish DIP `WS_EX_NOACTIVATE` topmost
+  pill titled "Smart Clipboard typing" with progress text, Pause/Resume and Stop.
+  Automation IDs `TypingPauseButton` / `TypingStopButton`; it auto-closes 2.2 s after
+  Completed/Stopped/Failed.
+- `Services/TypingTiming.cs` — clamps interval 10–500 ms and delay 0–10 s, random
+  multiplier (low 0.25 / medium 0.5 / high 0.8), punctuation/sentence/paragraph/word
+  pauses, all unit-tested.
+
+### Module and UI
+- `Modules/SmartClipboard/SmartClipboardModule.cs` (id `smart-clipboard`, name
+  "Smart Clipboard", glyph `lucide:clipboard-list`) owns the stores and services,
+  loads/saves its config through `ModuleContext.LoadModuleConfig` /
+  `SaveModuleConfig`, starts monitoring and the hook in `Activate`, stops them in
+  `Deactivate`, enforces exclusions by process name (`.exe` suffix stripped), applies
+  the history limit, and exposes copy/type/snippet/category/tag commands to the views.
+  Typing closes the popup first, keeps a single job, restores the last external target,
+  and rejects requests when no external window is focused.
+- `SmartClipboardCompactView` — floating panel: title header, **Full manager**,
+  **Settings**, search box, **History** / **Snippets** chips, **Clear all** with a
+  confirming click, status line, and rows with preview, time, pin marker and
+  Copy / Type / Save / Pin / Delete actions. Saving from history leaves the entry
+  untouched. Snippets show category · tags. Empty states explain what to do next.
+- `SmartClipboardExpandedView` — **History**, **Snippets** and **Settings** tabs.
+  History adds search, **Expand/Collapse** for long text and **Clear history**.
+  Snippets add search, a category filter strip with Add/Rename/Delete, a tag filter,
+  a row editor (title, content, category combo, comma tags, pinned) with two-click
+  delete, plus Copy/Type/Edit/Duplicate/Pin/Delete per row. Settings hosts the shared
+  settings view.
+- `SmartClipboardSettingsView` — three columns: **General** (monitor clipboard text,
+  history limit 25/50/100, panel shortcut list, shortcut enabled, excluded apps,
+  Save), **Typing engine** (start delay 1–5 s, speed presets 10/30/50/80/120/200 ms
+  plus custom, random variation, intensity, punctuation/paragraph pauses, Save) and
+  **Interface** (previews, timestamps, Save, privacy note with the live shortcut
+  summary).
+- Configuration defaults: monitoring on, limit 100, shortcut enabled, `Ctrl + Win`,
+  no exclusions, 1 s delay, 50 ms, random medium, punctuation/paragraph pauses on,
+  previews and timestamps on. `SmartClipboardDefaults.Normalize` clamps and
+  canonicalises every value on load and save.
+
+### Integration
+- Registered last in `App.OnStartup` after Prompts. `ModuleContext` gained
+  `ToggleCompact` and `ClosePopup`; `ModuleManager` gained a string-id `ToggleCompact`;
+  `ModulePopupWindow` gained `PlaceNearCursor` (clamped to the work area);
+  `ModuleTheme` gained the dark `MdCombo` style used by all Smart Clipboard combos;
+  `NativeMethods` gained the clipboard, hook, foreground, `SendInput` and window-style
+  declarations.
+
+### Tests
+- `tests/RightDock.Tests` (console, `InternalsVisibleTo("RightDock.Tests")`): temp
+  database per run, then schema, clipboard retention/pins/dedupe helpers, snippet CRUD
+  with categories/tags/title derivation/LIKE escaping, module-state and
+  configuration normalisation, typing timing and preview formatting. **85 checks, 0
+  failures.** `RightDock.csproj` excludes `tests/**` from the app build so the harness
+  compiles standalone.
+
+### Verified on a live Windows 11 session
+- History captured English, Urdu, Arabic, emoji surrogate pairs, tabs and multiline
+  text exactly; consecutive duplicates and whitespace-only copies were skipped;
+  pinned entries survived retention; history and snippets survived a restart
+  (`PRAGMA user_version` = 6); Clear and per-item delete worked with confirmations.
+- Snippets were saved from history (history unchanged) and from the editor with a
+  category and tags; search, category filter and tag filter matched; duplicate,
+  edit, rename/delete category and orphan-to-uncategorised behavior worked.
+- The shortcut opened the floating panel near the pointer; switching from `Ctrl + Win`
+  to `Ctrl + Alt + V` made the old chord inert and the new one work; exclusions blocked
+  Notepad copies until removed; disabling monitoring stopped capture and re-enabling
+  resumed it; disabling the module stopped both and re-enabling restored them.
+- Typing: a 70-character multilingual sample was reproduced exactly (67 editor chars:
+  CRLF collapsed to `\r`, tab and surrogate pairs intact). Pause held at 22/70 and
+  Resume completed to 70/70; Stop ended at 18/70; Escape stopped at 29/70 with the
+  correct 28-character partial buffer. Focus loss produced a visible failure rather
+  than typing into the wrong app.
+- Tasks and Dashboard regression checks passed; release build produced
+  `dist\RightDock-1.14.0-win-x64.zip`.
+- Test cleanup afterwards: history cleared (pins included), the two test snippets and
+  their tags removed, default categories intact, configuration reset to defaults
+  (100 / `Ctrl + Win` / 1 s / 50 ms / no exclusions / monitoring on / previews and
+  timestamps on), and the scratch Notepad closed.
+
+---
+
+## 18. Documentation and repository (completed)
 
 - `PROJECT_ARCHITECTURE.md` — current architecture + target module architecture.
 - `IMPLEMENTATION_PROGRESS.md` — this file.
@@ -938,20 +1068,20 @@ again ("comes and goes"). Only a restart recovered.
 
 ---
 
-## 18. Measured resource baseline
+## 19. Measured resource baseline
 
-Measured on a running `publish\RightDock.exe` (Windows 11, 1920×1200 display this
-session, dock visible, all thirteen modules registered, no popups open, 10 s idle sample
-with `tools/measure.ps1`, fresh 1.13.0 process):
+Measured on a running `publish\RightDock.exe` (Windows 11, 2560×1600 @125 %, dock
+visible, all fourteen modules registered, no popups open, 30 s idle sample with
+`tools/measure.ps1`, fresh 1.14.0 process):
 
 | Metric | Value |
 | --- | --- |
 | Processes | 1 |
-| Working set | 131.2 MB |
-| Private bytes | 67.1 MB |
-| Idle CPU | 0.016 CPU seconds over 10 s (0.16 % of one core) |
-| Handles / threads | 560 / 14 |
-| Timers | 110 ms hover poll; scheduler timer (idle until work is due); focus 1 s tick only while a session runs; Quick Tools 1 s breathing tick only while a session runs; view refresh timers only while Dashboard/Calendar/Statistics are open; animation timer only during slides; bell ring timer only while a multi-ring sequence is playing; mini timer redraws on the focus tick and exists only during a session; the tray icon has no timer and reacts to shell messages |
+| Working set | 121.8 MB |
+| Private bytes | 64.6 MB |
+| Idle CPU | 0.031 CPU seconds over 30 s (0.10 % of one core) |
+| Handles / threads | 499 / 15 |
+| Timers | 110 ms hover poll; scheduler timer (idle until work is due); focus 1 s tick only while a session runs; Quick Tools 1 s breathing tick only while a session runs; view refresh timers only while Dashboard/Calendar/Statistics are open; animation timer only during slides; bell ring timer only while a multi-ring sequence is playing; mini timer redraws on the focus tick and exists only during a session; the tray icon has no timer and reacts to shell messages. Smart Clipboard adds no polling: the clipboard listener, foreground hook and keyboard hook are message/event-driven; the typing loop and status pill exist only while a job runs, and the pill's 2.2 s close timer runs only after a job ends |
 | Audio | WAV rendered and cached on the first ring; no audio buffers while idle |
 | Database | one SQLite connection (WAL), no background threads |
 | Network | none |
@@ -971,13 +1101,14 @@ over 10 s; 1.9.0 fresh 109.0 MB / 62.2 MB / 0.016 CPU seconds over 10 s; 1.10.0 
 108.6 MB / 61.0 MB / 0.016 CPU seconds over 10 s; 1.11.0 fresh 119.8 MB / 69.9 MB /
 0.016 CPU seconds over 10 s; 1.11.1 fresh 117.0 MB / 63.4 MB / 0.016 CPU seconds over
 10 s; 1.12.0 fresh 119.3 MB / 69.3 MB / 0.016 CPU seconds over 10 s; 1.13.0 fresh
-131.2 MB / 67.1 MB / 0.016 CPU seconds over 10 s (1920×1200 session). The 1.8.0 sample
-was taken after the stress run, so WPF's retained views are included; 1.9.0–1.13.0 were
+131.2 MB / 67.1 MB / 0.016 CPU seconds over 10 s (1920×1200 session); 1.14.0 fresh
+121.8 MB / 64.6 MB / 0.031 CPU seconds over 30 s. The 1.8.0 sample
+was taken after the stress run, so WPF's retained views are included; 1.9.0–1.14.0 were
 measured on freshly started published processes.
 
 ---
 
-## 19. Known limitations (current release)
+## 20. Known limitations (current release)
 
 - **Primary monitor only** — the monitor containing (0,0) is used; per-monitor dock
   placement is not implemented.
@@ -1028,7 +1159,7 @@ measured on freshly started published processes.
   files are not supported.
 - **Module settings page is reserved** — `CreateSettingsView()` exists on the contract but
   no generic host for module-specific settings exists yet; module options currently live
-  in each expanded view.
+  in each expanded view (Smart Clipboard renders its settings inside its own manager).
 - **Settings window is fixed-size** (560×560, six tabs); later categories still require a
   scrollable layout.
 - **Habit streaks use a 400-day window** — current/best streaks are computed from logs in
@@ -1060,10 +1191,22 @@ measured on freshly started published processes.
 - **Prompts copy to the clipboard only** — the popup cannot paste into the focused app,
   and there is no search, tagging, folder or reordering for prompts yet; the list is
   ordered by last update.
+- **Smart Clipboard records text only** — `WM_CLIPBOARDUPDATE` is filtered to text;
+  images, copied files and rich formats are ignored, and whitespace-only or repeated
+  consecutive copies are skipped by design. There is no size cap per entry beyond the
+  entry-count limit (10–500, default 100; pinned entries exempt).
+- **Typing obeys Windows integrity levels** — `SendInput` cannot reach a window running
+  elevated unless Right Dock itself runs elevated; if the target window loses focus the
+  job stops with a visible error instead of typing into another app. Emoji are sent as
+  UTF-16 code units through `KEYEVENTF_UNICODE`; IME-based composition and dead keys are
+  not simulated.
+- **Shortcut is a fixed list** — the panel chord can be Ctrl + Win (default), Ctrl + Alt
+  + V, Ctrl + Shift + V, Alt + Shift + V or Ctrl + Alt + C; arbitrary combinations are
+  not configurable. The low-level hook lives only while the module is active.
 
 ---
 
-## 20. Pending roadmap
+## 21. Pending roadmap
 
 ### Phase 1 — Core infrastructure (completed in 1.3.0)
 - [x] `ModuleManager` registration, enable/disable, persisted configuration.
@@ -1134,20 +1277,41 @@ measured on freshly started published processes.
 - [x] Create and edit prompts in the same popup; two-click delete everywhere.
 - [x] Dock button, Settings → Modules row and icon overrides work like every other module.
 
+### Phase 11 — Smart Clipboard (completed in 1.14.0)
+- [x] Clipboard monitoring via `AddClipboardFormatListener` (text only, no polling),
+      consecutive dedupe, whitespace skip, exact multiline/tab/Unicode preservation.
+- [x] Persistent history with search, pins exempt from the limit, copy-back, delete and
+      clear-all; saved across restarts.
+- [x] Snippet library with categories, tags, search, filters, editor, duplicate, pin and
+      two-click delete; saving from history leaves the entry intact.
+- [x] Human-like typing via `SendInput` Unicode events with countdown, speed presets and
+      custom interval, random variation, punctuation/paragraph/word pauses, pause/resume,
+      stop, Escape, single job, focus-loss cancellation and target restore.
+- [x] Ctrl + Win modifier-only chord through one dispatch-only low-level hook, with a
+      configurable alternative and enable switch; Escape closes the focused panel.
+- [x] Floating always-on-top compact panel plus expanded manager and a dedicated
+      settings view (general/typing/interface) persisted through module configuration.
+- [x] Schema v6 with five tables, keys/FKs/unique and lookup indexes, parameterised SQL
+      and transactions; existing data preserved.
+- [x] Privacy: local only, no network, contents never logged, app exclusions, monitoring
+      can be disabled; performance: event-driven capture, disposed hooks/listeners,
+      thread-safe cancel.
+- [x] Build, 85-check unit harness, live verification of 26 behaviors and cleanup.
+
 ---
 
-## 21. Acceptance criteria tracking
+## 22. Acceptance criteria tracking
 
 From the master specification §11 (items 23–25 track the Phase 4 scope, 26–27 Phase 5,
 28 Phase 7, 29 Phase 8, 30 Phase 9, 31 the 1.11.1 fullscreen fix, 32 the 1.12.0 icon
-customization and 33 the 1.13.0 Prompts module):
+customization, 33 the 1.13.0 Prompts module and 34 the 1.14.0 Smart Clipboard):
 
 | # | Criterion | Status |
 | --- | --- | --- |
 | 1 | Existing application launching unchanged | ✔ Tested |
 | 2 | Existing custom icons still work | ✔ Tested |
 | 3 | Dock approximately 50 px wide | ✔ Tested |
-| 4 | Productivity modules open as compact popups | ✔ Tested (all thirteen at 320 DIP) |
+| 4 | Productivity modules open as compact popups | ✔ Tested (all fourteen at 320 DIP) |
 | 5 | Expanded workspace works | ✔ Tested (980×680 expanded views, widget grid, month planner, statistics, breathing circle) |
 | 6 | Compact and expanded views share data | ✔ Tested (both views over one store, rebuilt on change) |
 | 7 | Tasks persist after restart | ✔ Tested |
@@ -1164,7 +1328,7 @@ customization and 33 the 1.13.0 Prompts module):
 | 18 | Backup and restore work | ✔ Tested (ZIP create/inspect/stage, restart apply, safety copy, rollback path) |
 | 19 | No mandatory internet access | ✔ Tested (no network code) |
 | 20 | No unnecessary background processes | ✔ Tested (single process) |
-| 21 | CPU and memory measured | ✔ Tested (idle 0.016 CPU s / 67.1 MB private on 1.13.0; ~650-popup stress plateau with flat handles/GDI) |
+| 21 | CPU and memory measured | ✔ Tested (idle 0.031 CPU s over 30 s / 64.6 MB private on 1.14.0; ~650-popup stress plateau with flat handles/GDI) |
 | 22 | Launcher functionality not broken | ✔ Tested |
 | 23 | Dashboard aggregates daily focus, tasks, habits, medication, health | ✔ Tested (snapshot + six widgets after restart) |
 | 24 | Calendar aggregates tasks, reminders, medication and focus | ✔ Tested (month grid, agenda, quick add) |
@@ -1177,10 +1341,11 @@ customization and 33 the 1.13.0 Prompts module):
 | 31 | Dock returns after fullscreen videos without a restart and never covers them | ✔ Tested (watchdog release at +0.7 s, hidden for borderless 2560×1600 windows and Edge F11, work area 2560→2498 px automatically, tray restore guard) |
 | 32 | Dock-wide icon size plus per-module icon, color and size customization | ✔ Tested (size 26→30 resized modules and pins with the bottom buttons unchanged; Dashboard star + `#EF6B6B` + 34 px persisted across restart at schema v4; reset links restored defaults) |
 | 33 | Prompts module saves, lists, copies, edits and deletes prompts | ✔ Tested (save→list, clipboard exact text, edit→new text, two-click delete in row and editor, cancel discards, two prompts ordered newest first, restart persistence at schema v5, table emptied afterwards) |
+| 34 | Smart Clipboard monitors text, keeps history with pins, manages snippets and types Unicode text | ✔ Tested (exact multilingual history incl. emoji/tabs/CRLF and dedupe, pins survive retention, restart at schema v6, snippets from history/editor with category+tags, search and filters, Ctrl+Win and Ctrl+Alt+V chords, exclusions and monitoring switches, module disable/enable, 70/70 exact typing, pause 22→70, stop 18/70, Escape 29/70, focus-loss failure, 85 unit checks) |
 
 ---
 
-## 22. Test method notes
+## 23. Test method notes
 
 - UI automation via PowerShell + UIAutomation. The dock is found by window title
   "Right Dock"; module popups and the Settings window appear as owned windows nested in
@@ -1239,6 +1404,35 @@ customization and 33 the 1.13.0 Prompts module):
   `Get-Clipboard`; prompt rows are checked in `rightdock.db` (`Prompts`, schema v5).
   The first dock click after launch may only activate the window in this environment,
   so the popup check clicks the button twice.
+- **Smart Clipboard (1.14.0)** — the panel is titled "Smart Clipboard"; automation IDs
+  include `ClipboardHistoryTab`, `ClipboardSnippetsTab`, `ClipboardSearch`,
+  `ClipboardClearHistory`, `ClipboardOpenManager`, `ClipboardSettingsButton`,
+  `ManagerHistoryTab`, `ManagerSnippetsTab`, `ManagerSettingsTab`, `ManagerHistorySearch`,
+  `SnippetNewButton`, `SnippetTitleInput`, `SnippetContentInput`, `SnippetCategoryCombo`,
+  `SnippetTagsInput`, `SnippetPinToggle`, `SnippetSaveButton`, `SnippetEditorDelete`,
+  `SettingMonitorClipboard`, `SettingHistoryLimit`, `SettingHotkey`,
+  `SettingHotkeyEnabled`, `SettingExcludedApps`, `SettingStartDelay`,
+  `SettingTypingSpeed`, `SettingCustomSpeed`, `SettingRandomVariation`,
+  `SettingVariationIntensity`, `SettingPunctuationPauses`, `SettingParagraphPauses`,
+  `SettingShowPreviews`, `SettingShowTimestamps` and the four save buttons.
+  - The typing pill is a separate `WS_EX_NOACTIVATE` top-level window titled
+    "Smart Clipboard typing". UIA `Invoke` on its Pause/Stop buttons activates RightDock,
+    which (correctly) trips the engine's focus guard, so pause/resume/stop are exercised
+    with **real mouse clicks** at the buttons' screen rectangles
+    (`TypingPauseButton` / `TypingStopButton`). The buttons' names flip between
+    "Pause typing"/"Resume typing" and "Stop typing"/"Close typing status".
+  - WPF `ComboBox` dropdown items appear as `ControlType.ListItem` (not
+    `ComboBoxItem`), and the dropdown closes between separate PowerShell processes, so
+    `ui.ps1` gained a one-process `setcombo` action (expand + select by name).
+  - Chord checks use `tools/chord.ps1` (`-Keys 0x11,0x5B`) launched via
+    `powershell -Command "& '...chord.ps1' -Keys 0x11,0x5B"` (`-File` cannot parse the
+    comma list) and `tools/foreground.ps1` establishes a non-RightDock foreground before
+    typing. UIA window lookups match exact names, which fails for Unicode snippet titles,
+    so typing tests use ASCII-named history rows that hold the same multilingual content.
+  - Typing and clipboard sequences are run inside one shell invocation: the foreground
+    can drift to RightDock between separate tool calls, which the engine treats as a
+    legitimate focus loss. Clipboard results are compared by character code for non-ASCII
+    text because the Windows PowerShell 5.1 console renders unsupported glyphs as `?`.
 - **The focus mini timer is its own top-level window** titled "Focus timer", outside the
   dock's UIA tree, with automation IDs `MiniTimerTime`, `MiniTimerPinButton` and
   `MiniTimerCloseButton`. Drag checks use `SetCursorPos` + `mouse_event` while
@@ -1254,8 +1448,9 @@ customization and 33 the 1.13.0 Prompts module):
   `settings.json`, the Run registry value, and the productivity tables (`Tasks`,
   `Reminders`, `Notes`, `FocusSessions`, `Habits`, `HabitLogs`, `Medications`,
   `MedicationSchedules`, `MedicationLogs`, `HealthLogs`, `BreathingSessions`,
-  `LearningGoals`, `LearningSessions`, `Prompts`) directly from `rightdock.db`
-  with Python's `sqlite3` module.
+  `LearningGoals`, `LearningSessions`, `Prompts`, `ClipboardHistory`, `Snippets`,
+  `SnippetCategories`, `SnippetTags`, `SnippetTagAssignments`) directly from
+  `rightdock.db` with Python's `sqlite3` module.
 - Screen-break scheduling was exercised with both the persisted interval and a temporary
   1-minute interval, capturing the toast with `tools/watch-toast.ps1`; module config was
   inspected in `ModuleSettings.ConfigJson` before and after restart.
@@ -1272,7 +1467,8 @@ customization and 33 the 1.13.0 Prompts module):
   balloon/toast notifications were suppressed by the environment; `tools/watch-toast.ps1`
   captures the card and can click it.
 - Helper scripts in `tools/`: `ui.ps1`
-  (list/shot/elements/invoke/set/click/clickxy/keys/expand/collapse/select/selected),
+  (list/shot/elements/invoke/set/click/clickxy/keys/expand/collapse/select/selected/
+  setcombo), `chord.ps1` (send a chord), `foreground.ps1` (set/print foreground),
   `watch-toast.ps1` (toast capture/click), `close-dock.ps1` (clean shutdown between runs),
   `measure.ps1` (CPU/RAM/handle sample), `stress-ui.ps1` (repeat open/close with leak
   metrics), `simulate-fullscreen.ps1` (AppBar fullscreen callback on/off),

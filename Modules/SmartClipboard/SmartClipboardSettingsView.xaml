@@ -1,0 +1,155 @@
+<UserControl x:Class="RightDock.Modules.SmartClipboard.SmartClipboardSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Segoe UI Variable Text, Segoe UI"
+             TextOptions.TextFormattingMode="Display"
+             UseLayoutRounding="True" SnapsToDevicePixels="True">
+
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
+        <Border Style="{StaticResource MdCard}" Width="292" VerticalAlignment="Top" Padding="14">
+            <StackPanel>
+                <TextBlock Style="{StaticResource MdSectionTitle}" Text="GENERAL"/>
+
+                <ToggleButton x:Name="MonitorChip" Style="{StaticResource MdChip}"
+                              Content="Monitor clipboard text"
+                              AutomationProperties.AutomationId="SettingMonitorClipboard"/>
+
+                <TextBlock Style="{StaticResource MdSectionTitle}" Text="HISTORY LIMIT"
+                           Margin="1,8,0,5"/>
+                <ComboBox x:Name="HistoryLimitCombo" Style="{StaticResource MdCombo}" Width="120"
+                          HorizontalAlignment="Left"
+                          AutomationProperties.AutomationId="SettingHistoryLimit"
+                          AutomationProperties.Name="History limit"/>
+
+                <TextBlock Style="{StaticResource MdSectionTitle}" Text="PANEL SHORTCUT"
+                           Margin="1,10,0,5"/>
+                <ComboBox x:Name="HotkeyCombo" Style="{StaticResource MdCombo}" Width="258"
+                          HorizontalAlignment="Left"
+                          AutomationProperties.AutomationId="SettingHotkey"
+                          AutomationProperties.Name="Panel shortcut">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Label}" Foreground="#E0E0E0" FontSize="11.5"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <ToggleButton x:Name="HotkeyChip" Style="{StaticResource MdChip}"
+                              Content="Shortcut enabled" Margin="0,7,0,0"
+                              AutomationProperties.AutomationId="SettingHotkeyEnabled"/>
+
+                <TextBlock Style="{StaticResource MdSectionTitle}" Text="EXCLUDED APPS"
+                           Margin="1,10,0,5"/>
+                <TextBox x:Name="ExclusionsInput" Style="{StaticResource MdInput}" Height="64"
+                         AcceptsReturn="True" TextWrapping="Wrap"
+                         VerticalContentAlignment="Top"
+                         VerticalScrollBarVisibility="Auto"
+                         AutomationProperties.AutomationId="SettingExcludedApps"
+                         AutomationProperties.Name="Excluded applications"/>
+
+                <TextBlock Style="{StaticResource MdCaption}" Margin="1,4,0,0"
+                           Text="One process name per line, for example chrome or notepad.exe."/>
+
+                <TextBlock x:Name="GeneralStatus" FontSize="10.5" Foreground="#9CC7E9"
+                           Margin="1,7,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+
+                <Button Style="{StaticResource MdPrimaryButton}" Content="Save general"
+                        HorizontalAlignment="Left" Margin="0,9,0,0" Click="SaveGeneral_Click"
+                        AutomationProperties.AutomationId="SaveGeneralSettings"/>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource MdCard}" Width="292" Margin="12,0,0,0"
+                VerticalAlignment="Top" Padding="14">
+            <StackPanel>
+                <TextBlock Style="{StaticResource MdSectionTitle}" Text="TYPING ENGINE"/>
+
+                <TextBlock Style="{StaticResource MdSectionTitle}" Text="START DELAY"
+                           Margin="1,2,0,5"/>
+                <ComboBox x:Name="DelayCombo" Style="{StaticResource MdCombo}" Width="140"
+                          HorizontalAlignment="Left"
+                          AutomationProperties.AutomationId="SettingStartDelay"
+                          AutomationProperties.Name="Typing start delay"/>
+
+                <TextBlock Style="{StaticResource MdSectionTitle}" Text="SPEED"
+                           Margin="1,10,0,5"/>
+                <ComboBox x:Name="SpeedCombo" Style="{StaticResource MdCombo}" Width="140"
+                          HorizontalAlignment="Left" SelectionChanged="SpeedCombo_SelectionChanged"
+                          AutomationProperties.AutomationId="SettingTypingSpeed"
+                          AutomationProperties.Name="Typing speed preset"/>
+
+                <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                    <TextBlock Text="Custom" Style="{StaticResource MdCaption}"
+                               VerticalAlignment="Center" Margin="1,0,7,0"/>
+                    <TextBox x:Name="CustomSpeedInput" Style="{StaticResource MdInput}" Width="64"
+                             Height="28" Padding="7,4"
+                             AutomationProperties.AutomationId="SettingCustomSpeed"
+                             AutomationProperties.Name="Custom typing interval in milliseconds"/>
+                    <TextBlock Text="ms" Style="{StaticResource MdCaption}"
+                               VerticalAlignment="Center" Margin="6,0,0,0"/>
+                </StackPanel>
+
+                <ToggleButton x:Name="RandomChip" Style="{StaticResource MdChip}"
+                              Content="Random variation" Margin="0,9,0,0"
+                              AutomationProperties.AutomationId="SettingRandomVariation"/>
+
+                <TextBlock Style="{StaticResource MdSectionTitle}" Text="VARIATION"
+                           Margin="1,7,0,5"/>
+                <ComboBox x:Name="IntensityCombo" Style="{StaticResource MdCombo}" Width="140"
+                          HorizontalAlignment="Left"
+                          AutomationProperties.AutomationId="SettingVariationIntensity"
+                          AutomationProperties.Name="Random variation intensity"/>
+
+                <ToggleButton x:Name="PunctuationChip" Style="{StaticResource MdChip}"
+                              Content="Punctuation pauses" Margin="0,10,0,0"
+                              AutomationProperties.AutomationId="SettingPunctuationPauses"/>
+                <ToggleButton x:Name="ParagraphChip" Style="{StaticResource MdChip}"
+                              Content="Paragraph pauses"
+                              AutomationProperties.AutomationId="SettingParagraphPauses"/>
+
+                <TextBlock Style="{StaticResource MdCaption}" Margin="1,7,0,0"
+                           Text="Text is sent with Unicode key events, never pasted. Esc stops a running job."/>
+
+                <TextBlock x:Name="TypingStatus" FontSize="10.5" Foreground="#9CC7E9"
+                           Margin="1,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+
+                <Button Style="{StaticResource MdPrimaryButton}" Content="Save typing"
+                        HorizontalAlignment="Left" Margin="0,8,0,0" Click="SaveTyping_Click"
+                        AutomationProperties.AutomationId="SaveTypingSettings"/>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource MdCard}" Width="264" Margin="12,0,0,0"
+                VerticalAlignment="Top" Padding="14">
+            <StackPanel>
+                <TextBlock Style="{StaticResource MdSectionTitle}" Text="INTERFACE"/>
+
+                <ToggleButton x:Name="PreviewsChip" Style="{StaticResource MdChip}"
+                              Content="Show text previews"
+                              AutomationProperties.AutomationId="SettingShowPreviews"/>
+                <ToggleButton x:Name="TimestampsChip" Style="{StaticResource MdChip}"
+                              Content="Show timestamps"
+                              AutomationProperties.AutomationId="SettingShowTimestamps"/>
+
+                <TextBlock Style="{StaticResource MdCaption}" Margin="1,5,0,0"
+                           Text="Preview and timestamp choices apply to the compact panel and the full manager."/>
+
+                <TextBlock x:Name="InterfaceStatus" FontSize="10.5" Foreground="#9CC7E9"
+                           Margin="1,7,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+
+                <Button Style="{StaticResource MdPrimaryButton}" Content="Save interface"
+                        HorizontalAlignment="Left" Margin="0,8,0,0" Click="SaveInterface_Click"
+                        AutomationProperties.AutomationId="SaveInterfaceSettings"/>
+
+                <Border Style="{StaticResource MdDivider}"/>
+
+                <TextBlock Style="{StaticResource MdSectionTitle}" Text="PRIVACY"/>
+                <TextBlock Style="{StaticResource MdCaption}"
+                           Text="Clipboard history and snippets stay in the local RightDock database. Nothing is uploaded, and their contents are never written to the log."/>
+                <TextBlock Style="{StaticResource MdCaption}" Margin="0,7,0,0"
+                           x:Name="ShortcutSummary"
+                           Text="The panel opens with Ctrl + Win. Esc closes an open panel, or stops a running typing job."/>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

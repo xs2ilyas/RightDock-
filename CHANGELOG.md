@@ -16,6 +16,80 @@ picker, settings popup) are described in `IMPLEMENTATION_PROGRESS.md`.
 
 ---
 
+## [1.14.0] — 2026-12-05 — Smart Clipboard
+
+### Added
+- **Smart Clipboard module** (`Modules/SmartClipboard/`, dock icon
+  `lucide:clipboard-list`, id `smart-clipboard`) — a clipboard history plus reusable
+  snippet library with a human-like typing engine, all in the existing single process.
+  The dock button opens a compact panel; **Full manager** opens the expanded window.
+- **Clipboard history** — a hidden `HwndSource` registers `AddClipboardFormatListener`
+  and records text on `WM_CLIPBOARDUPDATE` (no polling). Whitespace-only copies and
+  consecutive duplicates are skipped; exact multiline text, tabs and Unicode are kept
+  unchanged and the clipboard itself is never modified. The newest entry sits first and
+  the list survives restarts. Each row offers **Copy**, **Type**, **Save** (as a
+  snippet), **Pin/Unpin** and a two-click **Delete**; **Clear all** empties history after
+  a confirming click. The configured limit trims the oldest unpinned entries; pinned
+  entries are exempt.
+- **Panel shortcut** — a single low-level keyboard hook (`WH_KEYBOARD_LL`, dispatch-only,
+  never swallowing keys) recognises the modifier-only **Ctrl + Win** chord that
+  `RegisterHotKey` cannot express, firing once per press. A configurable alternative
+  (Ctrl+Alt+V, Ctrl+Shift+V, Alt+Shift+V, Ctrl+Alt+C) and an enable switch are provided.
+  Escape closes a focused panel, and while a typing job runs the hook stops it first.
+- **Snippets** — unlimited CRUD over five new tables. Save from history (history is left
+  untouched) or create in the manager with title, content, category, multiple tags and
+  pin. Search covers title and content; filters cover category and tag. **Edit**,
+  **Duplicate**, **Pin/Unpin** and two-click **Delete** work from every snippet row.
+  Six categories are seeded (General, Professional Replies, Email Templates, Social
+  Media, Frequently Used, Personal); categories can be added, renamed and deleted, and
+  deleting one leaves its snippets in place as uncategorised.
+- **Human-like typing** — `TypingEngine` sends text character by character with
+  `SendInput` Unicode key events (never paste), after a 1–5 s countdown (default 1 s).
+  Speed presets cover 10/30/50/80/120/200 ms plus a custom value; random variation has
+  low/medium/high intensity; punctuation, sentence, paragraph and word pauses are
+  configurable. A small always-on-top, non-activating status pill shows progress and
+  offers Pause/Resume and Stop; Escape also stops. Only one job can run. If the target
+  window loses focus the job stops with a visible error instead of typing into the
+  wrong app, and Right Dock never types into itself.
+- **Dedicated settings** — a smart-clipboard settings view inside the module with three
+  columns: **General** (monitoring, history limit 25/50/100, panel shortcut and enable,
+  excluded apps), **Typing engine** (start delay, speed preset and custom interval,
+  random variation and intensity, punctuation/paragraph pauses), and **Interface**
+  (text previews, timestamps, privacy note). Everything persists through the module
+  configuration and is normalised on load.
+- **Schema version 6** — one transactional migration adds `ClipboardHistory`,
+  `SnippetCategories`, `Snippets`, `SnippetTags` and `SnippetTagAssignments` with
+  primary keys, foreign keys (`ON DELETE SET NULL` / `ON DELETE CASCADE`), unique
+  name indexes (case-insensitive), lookup indexes, and parameterised SQL. Existing
+  records are untouched and snippets are never auto-deleted.
+- **`tests/RightDock.Tests`** — a console harness (internals-visible) covering the
+  schema version, clipboard retention/pins/dedupe helpers, snippet CRUD, categories and
+  tags, module-state and configuration normalisation, typing timing and preview
+  formatting. 85 checks pass.
+
+### Changed
+- `ModuleContext` exposes `ToggleCompact` and `ClosePopup`; `ModuleManager` exposes a
+  string-id `ToggleCompact`; `ModulePopupWindow` gains `PlaceNearCursor` so the panel
+  follows the pointer; `ModuleTheme` gains a dark `MdCombo` style. `NativeMethods`
+  gains the clipboard-listener, hook, foreground, `SendInput` and window-style
+  declarations.
+- Smart Clipboard is registered last in `App.OnStartup` (after Prompts), so it appears
+  below the existing modules and can be disabled or hidden from Settings → Modules
+  like any other module.
+
+### Verified
+- Live Windows 11 session (debug and published builds): history captured exact
+  multilingual text (English, Urdu, Arabic, emoji surrogate pairs, tabs, multiline),
+  survived restart and trimmed to the configured limit with pins kept; snippets saved
+  from history and from the editor with categories and tags; search and filters matched;
+  the shortcut opened the floating panel; exclusions and monitoring switches gated
+  capture; a full typing run reproduced the exact 70-character sample, and Pause/Resume,
+  Stop and Escape each stopped or resumed at the reported character counts. Unit harness:
+  **85 checks passed, 0 failed**. Published 1.14.0 idles at 121.8 MB working set /
+  64.6 MB private with 0.031 s CPU over 30 s (499 handles, 15 threads).
+
+---
+
 ## [1.13.0] — 2026-11-27 — Prompts module
 
 ### Added

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net5.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <AssemblyName>RightDock.Tests</AssemblyName>
+    <RootNamespace>RightDock.Tests</RootNamespace>
+    <Version>1.14.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\RightDock.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -80,6 +80,40 @@ namespace RightDock.Modules
             Top = top;
         }
 
+        internal void PlaceNearCursor()
+        {
+            Rect work = SystemParameters.WorkArea;
+            UpdateLayout();
+
+            double width = ActualWidth > 0 ? ActualWidth : Width;
+            double height = ActualHeight > 0 ? ActualHeight : 300;
+
+            if (!NativeMethods.GetCursorPos(out NativeMethods.POINT cursor))
+            {
+                CenterOnWorkArea();
+                return;
+            }
+
+            DpiScale dpi = VisualTreeHelper.GetDpi(this);
+            double cursorX = cursor.X / dpi.DpiScaleX;
+            double cursorY = cursor.Y / dpi.DpiScaleY;
+
+            double left = cursorX - width - 16;
+            if (left < work.Left + 8)
+            {
+                left = cursorX + 16;
+            }
+
+            left = Math.Max(work.Left + 8, Math.Min(work.Right - width - 8, left));
+
+            double top = cursorY - 40;
+            if (top + height > work.Bottom - 8) top = work.Bottom - height - 8;
+            top = Math.Max(work.Top + 8, top);
+
+            Left = left;
+            Top = top;
+        }
+
         internal void CenterOnWorkArea()
         {
             Rect work = SystemParameters.WorkArea;
