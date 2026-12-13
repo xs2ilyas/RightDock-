@@ -14,6 +14,8 @@ cover it, and slides out of the way with auto-hide. Everything is stored on your
 - **Smaller compact timer** — the compact focus bar is about half its old size
   (≈160 × 40). A play/pause button with a live progress ring (mint for focus, blue for
   break), the countdown, a pin and a close button. Double-click it to open the full timer.
+- **Horizontal or vertical compact bar** — stand the compact bar upright (≈40 × 160) with
+  close on top, the time reading upwards and play at the bottom, or keep it flat.
 - **Clock font** — choose **Modern** or **Digital watch**, a slanted seven-segment face
   with faint unlit segments like an old digital watch.
 - **Time color** — eight colors (white, mint, sky blue, lilac, rose, coral, amber,
@@ -93,8 +95,9 @@ Click the timer icon on the dock.
 - **Play** starts or pauses, **Stop** ends the session (under a minute isn't recorded),
   **Skip** jumps to the break or back to focus. Space toggles play/pause; Esc hides it.
 - The **gear** opens the settings panel: focus length (5–120 min), break length
-  (1–30 min), ringtone, **Clock font**, **Time color**, start break automatically, start
-  focus after the break, and start with Windows.
+  (1–30 min), ringtone, **Clock font**, **Time color**, **Compact bar** (Horizontal or
+  Vertical), start break automatically, start focus after the break, and start with
+  Windows.
 - The **pin** keeps the timer on top. The **minimize** button switches to the compact bar;
   drag either view to move it, and Right Dock remembers where you put it.
 - **Ringtones:** 15 built-in tones, the Alarm and Ring sounds that come with Windows, your

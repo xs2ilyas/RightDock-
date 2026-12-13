@@ -303,6 +303,14 @@ namespace RightDock.Modules.Focus
             RaiseChanged();
         }
 
+        internal void SetCompactVertical(bool vertical)
+        {
+            if (Settings == null || Settings.FocusCompactVertical == vertical) return;
+            Settings.FocusCompactVertical = vertical;
+            SaveSettings();
+            RaiseChanged();
+        }
+
         internal void SaveSettings()
         {
             if (Settings != null) SettingsStore.Save(Settings);

@@ -25,6 +25,9 @@ picker, settings popup) predate this file; see the git history.
 - **Time color** setting: eight swatches (white, mint, sky blue, lilac, rose, coral, amber,
   LCD green) plus **+** for any colour through the Windows colour picker; saved as
   `FocusClockColor`.
+- **Compact bar** setting: **Horizontal** (≈160 × 40) or **Vertical** (≈40 × 160, close
+  on top, the time reading upwards, play at the bottom; icons stay upright); saved as
+  `FocusCompactVertical`.
 
 ### Changed
 - **One green icon everywhere** — the program, Start menu, installer and system tray now

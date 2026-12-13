@@ -363,6 +363,53 @@
                 </Grid>
                 <WrapPanel x:Name="ColorSwatches" Margin="-2,10,0,0"/>
 
+                <Grid Margin="0,16,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="30"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE7AD;" Style="{StaticResource Glyph}" FontSize="16"
+                               Foreground="{StaticResource Rd.TextSecondary}" HorizontalAlignment="Left"/>
+                    <TextBlock Grid.Column="1" Text="Compact bar" Style="{StaticResource SettingLabel}"/>
+                </Grid>
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <ToggleButton x:Name="HorizontalLayoutOption" Style="{StaticResource FontOption}"
+                                  Checked="LayoutOption_Checked" Unchecked="LayoutOption_Unchecked"
+                                  AutomationProperties.Name="Horizontal compact bar">
+                        <StackPanel>
+                            <Grid Height="30">
+                                <Border Width="40" Height="14" CornerRadius="7" BorderThickness="1.6"
+                                        VerticalAlignment="Center"
+                                        BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}">
+                                    <Ellipse Width="6" Height="6" HorizontalAlignment="Left" Margin="2.5,0,0,0"
+                                             Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="Horizontal" FontSize="11" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton x:Name="VerticalLayoutOption" Grid.Column="2" Style="{StaticResource FontOption}"
+                                  Checked="LayoutOption_Checked" Unchecked="LayoutOption_Unchecked"
+                                  AutomationProperties.Name="Vertical compact bar">
+                        <StackPanel>
+                            <Grid Height="30">
+                                <Border Width="14" Height="30" CornerRadius="7" BorderThickness="1.6"
+                                        HorizontalAlignment="Center"
+                                        BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}">
+                                    <Ellipse Width="6" Height="6" VerticalAlignment="Bottom" Margin="0,0,0,2.5"
+                                             Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="Vertical" FontSize="11" HorizontalAlignment="Center" Margin="0,1,0,0"/>
+                        </StackPanel>
+                    </ToggleButton>
+                </Grid>
+
                 <Border Height="1" Background="{StaticResource Rd.Divider}" Margin="0,16,0,14"/>
 
                 <Grid Margin="0,0,0,0">
@@ -555,7 +602,10 @@
                 Visibility="Collapsed" MouseLeftButtonDown="Panel_MouseLeftButtonDown"
                 ToolTip="Double-click to open the full timer" ToolTipService.InitialShowDelay="1500"
                 AutomationProperties.AutomationId="FocusCompactBar">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- Vertical layout turns this row a quarter-turn (close on top, play at the bottom);
+                 the buttons are turned back so their icons stay upright. -->
+            <StackPanel x:Name="CompactContent" Orientation="Horizontal"
+                        VerticalAlignment="Center" HorizontalAlignment="Center">
                 <Button x:Name="CompactPlayButton" Style="{StaticResource RingButton}" Click="Play_Click"
                         AutomationProperties.Name="Start timer">
                     <Grid>
@@ -587,8 +637,8 @@
                     <TextBlock x:Name="CompactPinGlyph" Text="&#xE718;" Style="{StaticResource Glyph}" FontSize="11.5"
                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </Button>
-                <Button Style="{StaticResource MiniButton}" Margin="1,0,0,0" Click="Close_Click" ToolTip="Close"
-                        AutomationProperties.Name="Close timer">
+                <Button x:Name="CompactCloseButton" Style="{StaticResource MiniButton}" Margin="1,0,0,0"
+                        Click="Close_Click" ToolTip="Close" AutomationProperties.Name="Close timer">
                     <TextBlock Text="&#xE711;" Style="{StaticResource Glyph}" FontSize="9.5"
                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </Button>

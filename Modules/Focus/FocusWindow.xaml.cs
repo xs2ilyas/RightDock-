@@ -37,6 +37,7 @@ namespace RightDock.Modules.Focus
 
         private string _appliedFont;
         private string _appliedColor;
+        private bool? _appliedVertical;
         private Brush _clockBrush = Palette.Text;
         private Button _customSwatch;
         private bool _applyingClock;
@@ -228,6 +229,7 @@ namespace RightDock.Modules.Focus
                 : phase;
 
             ApplyClockStyle();
+            ApplyCompactLayout();
 
             PhaseText.Text = phaseLabel;
             TimeText.Text = clock;
@@ -456,6 +458,56 @@ namespace RightDock.Modules.Focus
 
             // One option always stays selected: clicking the current choice keeps it.
             Dispatcher.BeginInvoke(new Action(() => SetFontOptions(_appliedFont == AppSettings.ClockFontDigital)));
+        }
+
+        // ---- Compact bar orientation -------------------------------------------------------
+
+        private void ApplyCompactLayout()
+        {
+            bool vertical = _settings?.FocusCompactVertical == true;
+            if (_appliedVertical == vertical) return;
+            _appliedVertical = vertical;
+
+            // A quarter-turn to the left puts the play button at the bottom and close on top,
+            // with the time reading upwards; the round buttons turn back to stay upright.
+            CompactContent.LayoutTransform = vertical ? new RotateTransform(-90) : Transform.Identity;
+            foreach (FrameworkElement button in new FrameworkElement[] { CompactPlayButton, CompactPinButton, CompactCloseButton })
+            {
+                button.RenderTransformOrigin = new Point(0.5, 0.5);
+                button.RenderTransform = vertical ? new RotateTransform(90) : Transform.Identity;
+            }
+
+            CompactPanel.Width = vertical ? 40 : double.NaN;
+            CompactPanel.Height = vertical ? double.NaN : 40;
+            CompactPanel.Padding = vertical ? new Thickness(0, 6, 0, 5) : new Thickness(5, 0, 6, 0);
+
+            SetLayoutOptions(vertical);
+        }
+
+        private void SetLayoutOptions(bool vertical)
+        {
+            _applyingClock = true;
+            try
+            {
+                HorizontalLayoutOption.IsChecked = !vertical;
+                VerticalLayoutOption.IsChecked = vertical;
+            }
+            finally
+            {
+                _applyingClock = false;
+            }
+        }
+
+        private void LayoutOption_Checked(object sender, RoutedEventArgs e)
+        {
+            if (_applyingClock || _module == null) return;
+            _module.SetCompactVertical(sender == VerticalLayoutOption);
+        }
+
+        private void LayoutOption_Unchecked(object sender, RoutedEventArgs e)
+        {
+            if (_applyingClock) return;
+            Dispatcher.BeginInvoke(new Action(() => SetLayoutOptions(_appliedVertical == true)));
         }
 
         private sealed class OwnerWindow : System.Windows.Forms.IWin32Window

@@ -47,6 +47,9 @@ namespace RightDock
         public string FocusClockFont { get; set; } = ClockFontModern;
         public string FocusClockColor { get; set; } = DefaultClockColor;
 
+        /// <summary>Compact focus bar stands upright on the screen edge instead of lying flat.</summary>
+        public bool FocusCompactVertical { get; set; }
+
         internal static bool IsHexColor(string value)
         {
             if (string.IsNullOrWhiteSpace(value) || value.Length != 7 || value[0] != '#') return false;
