@@ -388,6 +388,8 @@ namespace RightDock.Tests
             Check("clock color rejects short hex", !AppSettings.IsHexColor("#FFF"));
             Check("clock color rejects alpha hex", !AppSettings.IsHexColor("#FF1FD8A0"));
             Check("clock color rejects empty", !AppSettings.IsHexColor(null));
+            Check("tray icon is embedded",
+                Array.IndexOf(typeof(AppSettings).Assembly.GetManifestResourceNames(), "RightDock.AppIcon.ico") >= 0);
 
             double seconds = SoundService.WavDuration(custom);
             Check("wav duration matches synth length",

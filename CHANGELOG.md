@@ -2,8 +2,7 @@
 
 All notable changes to RightDock are recorded here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions use
-semantic versioning. Development is organized in phases (see
-`IMPLEMENTATION_PROGRESS.md`).
+semantic versioning.
 
 ## [Unreleased]
 
@@ -12,7 +11,7 @@ semantic versioning. Development is organized in phases (see
   page, signed installer and scheduled backups.
 
 Earlier releases (1.0.0–1.2.0: dock shell, pins, auto-hide, 181-icon line set, icon
-picker, settings popup) are described in `IMPLEMENTATION_PROGRESS.md`.
+picker, settings popup) predate this file; see the git history.
 
 ---
 
@@ -26,15 +25,24 @@ picker, settings popup) are described in `IMPLEMENTATION_PROGRESS.md`.
 - **Time color** setting: eight swatches (white, mint, sky blue, lilac, rose, coral, amber,
   LCD green) plus **+** for any colour through the Windows colour picker; saved as
   `FocusClockColor`.
-- `tools/make-tray-icon.ps1` and `Resources/TrayIcon.ico` (embedded resource).
 
 ### Changed
-- **System tray icon** is now the green Right Dock mark (mint tile, dark ring and dot),
-  drawn separately at 16–48 px so it stays crisp.
+- **One green icon everywhere** — the program, Start menu, installer and system tray now
+  all use the green Right Dock mark (mint tile, dark ring and dot). `tools/make-icon.ps1`
+  draws every size from 16 to 256 px separately so it stays crisp; the tray loads the same
+  `Resources/RightDock.ico` as an embedded resource.
 - The green mark was removed from the top of the dock; modules now start at the top.
 - **Compact focus bar** is about half its previous size (≈160 × 40 instead of 304 × 68):
   a play/pause button wrapped in a live progress ring (mint for focus, blue for break),
   the countdown, a pin and a close button. Double-click the bar to open the full timer.
+- README rewritten around the current version, with steps for trying a build before
+  releasing it.
+
+### Removed
+- Developer-only files: `IMPLEMENTATION_PROGRESS.md`, `PROJECT_ARCHITECTURE.md` and the
+  UI-automation, profiling and stress-test scripts in `tools/` (`ui.ps1`, `measure.ps1`,
+  `stress-ui.ps1`, `watch-toast.ps1`, `close-dock.ps1`, `chord.ps1`, `foreground.ps1`,
+  `simulate-fullscreen.ps1`). They remain in the git history.
 
 ---
 

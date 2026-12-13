@@ -84,12 +84,12 @@ namespace RightDock
             System.Windows.Application.Current.Shutdown();
         }
 
-        /// <summary>The green Right Dock mark, at the size Windows uses for tray icons.</summary>
+        /// <summary>The Right Dock icon at the size Windows uses for tray icons.</summary>
         private static Icon LoadTrayIcon()
         {
             try
             {
-                using (var stream = typeof(TrayIcon).Assembly.GetManifestResourceStream("RightDock.TrayIcon.ico"))
+                using (var stream = typeof(TrayIcon).Assembly.GetManifestResourceStream("RightDock.AppIcon.ico"))
                 {
                     if (stream != null) return new Icon(stream, SystemInformation.SmallIconSize);
                 }

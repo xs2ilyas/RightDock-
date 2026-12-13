@@ -26,8 +26,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Green mark for the notification area (regenerate with tools\make-tray-icon.ps1). -->
-    <EmbeddedResource Include="Resources\TrayIcon.ico" LogicalName="RightDock.TrayIcon.ico" />
+    <!-- The app icon again, so the tray can pick its crisp small sizes (tools\make-icon.ps1). -->
+    <EmbeddedResource Include="Resources\RightDock.ico" LogicalName="RightDock.AppIcon.ico" />
   </ItemGroup>
 
   <ItemGroup>
