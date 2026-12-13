@@ -25,6 +25,13 @@ picker, settings popup) predate this file; see the git history.
 - **Time color** setting: eight swatches (white, mint, sky blue, lilac, rose, coral, amber,
   LCD green) plus **+** for any colour through the Windows colour picker; saved as
   `FocusClockColor`.
+- **Dock color** in Settings → Appearance: eight presets (default navy, graphite,
+  midnight blue, deep green, plum, wine, slate, black), the rainbow swatch or
+  **Choose custom color…** for the native Windows color picker, and **Reset to default**.
+  The dock gets a soft top-to-bottom shade of the color; dividers and the bottom buttons
+  adjust so light colors stay readable. Saved as `DockColor`.
+- **Custom icon size**: the Icon size list gains **Custom…** with − / + and a number box
+  (16–40 px). Any size in that range is kept instead of snapping back to a preset.
 - **Compact bar** setting: **Horizontal** (≈160 × 40) or **Vertical** (≈40 × 160, close
   on top, the time reading upwards, play at the bottom; icons stay upright); saved as
   `FocusCompactVertical`.

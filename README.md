@@ -14,6 +14,11 @@ cover it, and slides out of the way with auto-hide. Everything is stored on your
 - **Smaller compact timer** — the compact focus bar is about half its old size
   (≈160 × 40). A play/pause button with a live progress ring (mint for focus, blue for
   break), the countdown, a pin and a close button. Double-click it to open the full timer.
+- **Dock color** — paint the whole dock in one of eight colors or any color from the
+  Windows color picker (**Settings → Appearance → Dock color**); **Reset to default**
+  brings back the navy.
+- **Custom icon size** — besides Small, Medium, Large and Extra large, **Custom…** takes
+  any size from 16 to 40 px (type it, or use − and +).
 - **Horizontal or vertical compact bar** — stand the compact bar upright (≈40 × 160) with
   close on top, the time reading upwards and play at the bottom, or keep it flat.
 - **Clock font** — choose **Modern** or **Digital watch**, a slanted seven-segment face
@@ -117,8 +122,8 @@ Click the timer icon on the dock.
   **Settings → General**.
 - **Tray icon** — left-click to bring the dock back. Right-click for **Open Right Dock**,
   **Minimize to tray**, **Restart Right Dock** and **Exit Right Dock**.
-- **Settings** — the gear at the bottom of the dock: General, Appearance (icon color and
-  size, per-module icons), Modules, Notifications (notices and sounds), Data (backup,
+- **Settings** — the gear at the bottom of the dock: General, Appearance (dock color, icon
+  color, icon size including a custom size, per-module icons), Modules, Notifications (notices and sounds), Data (backup,
   restore, integrity check) and Startup.
 
 ## Your data
@@ -128,7 +133,7 @@ Everything stays in `%APPDATA%\RightDock` — no telemetry, no account, no netwo
 | Path | Contents |
 | --- | --- |
 | `rightdock.db` | All module data (SQLite) |
-| `settings.json` | Dock and timer settings, including clock font and color |
+| `settings.json` | Dock and timer settings, including dock color, icon size, clock font and color |
 | `pins.json` | Pinned apps and their icons |
 | `icons\` | Your own SVG icons |
 | `backups\` | Backups and safety copies made before a restore |

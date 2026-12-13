@@ -388,6 +388,10 @@ namespace RightDock.Tests
             Check("clock color rejects short hex", !AppSettings.IsHexColor("#FFF"));
             Check("clock color rejects alpha hex", !AppSettings.IsHexColor("#FF1FD8A0"));
             Check("clock color rejects empty", !AppSettings.IsHexColor(null));
+            Check("icon size keeps a custom value", AppSettings.NormalizeIconSize(28) == 28);
+            Check("icon size caps at the dock button", AppSettings.NormalizeIconSize(90) == AppSettings.MaxCustomIconSize);
+            Check("icon size has a floor", AppSettings.NormalizeIconSize(5) == AppSettings.MinCustomIconSize);
+            Check("missing icon size uses the default", AppSettings.NormalizeIconSize(0) == AppSettings.DefaultIconSize);
             Check("tray icon is embedded",
                 Array.IndexOf(typeof(AppSettings).Assembly.GetManifestResourceNames(), "RightDock.AppIcon.ico") >= 0);
 

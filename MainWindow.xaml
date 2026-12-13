@@ -10,7 +10,7 @@
         FontFamily="{StaticResource Rd.Font}"
         TextOptions.TextFormattingMode="Display"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
-    <Border BorderBrush="#222A36" BorderThickness="1,0,0,0">
+    <Border x:Name="DockShell" BorderBrush="#222A36" BorderThickness="1,0,0,0">
         <Border.Background>
             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                 <GradientStop Offset="0" Color="#121721"/>
@@ -36,7 +36,7 @@
             </ScrollViewer>
 
             <StackPanel Grid.Row="2" Margin="0,4,0,12">
-                <Border Height="1" Background="#222A36" Margin="11,0,11,8"/>
+                <Border x:Name="BottomDivider" Height="1" Background="#222A36" Margin="11,0,11,8"/>
                 <Button x:Name="AddButton" Style="{StaticResource DockButton}"
                         AutomationProperties.Name="Add app"
                         ToolTip="Add app" ToolTipService.Placement="Left"

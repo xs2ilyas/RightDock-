@@ -78,6 +78,8 @@ namespace RightDock
             _iconColor = ParseIconColor(_settings.IconColor);
             _iconBrush = CreateFrozenBrush(_iconColor);
             _iconSize = AppSettings.NormalizeIconSize(_settings.IconSize);
+            CaptureDefaultDockLook();
+            ApplyDockColor(_settings.DockColor);
             RebuildButtons();
             RebuildModuleButtons();
 
@@ -734,6 +736,8 @@ namespace RightDock
                 RebuildModuleButtons();
             };
 
+            settings.DockColorChanged += ApplyDockColor;
+
             settings.IconSizeChanged += size =>
             {
                 _iconSize = AppSettings.NormalizeIconSize(size);
@@ -750,6 +754,63 @@ namespace RightDock
             {
                 _modalDepth = Math.Max(0, _modalDepth - 1);
             }
+        }
+
+        // ---- Dock color -------------------------------------------------------------------
+
+        private Brush _defaultDockBackground;
+        private Brush _defaultDockLine;
+        private readonly Dictionary<TextBlock, Brush> _defaultGlyphBrushes = new Dictionary<TextBlock, Brush>();
+
+        private void CaptureDefaultDockLook()
+        {
+            _defaultDockBackground = DockShell.Background;
+            _defaultDockLine = DockShell.BorderBrush;
+            foreach (Button button in new[] { AddButton, SettingsButton, CloseButton })
+            {
+                if (button.Content is TextBlock glyph) _defaultGlyphBrushes[glyph] = glyph.Foreground;
+            }
+        }
+
+        /// <summary>Paints the dock in "#RRGGBB" (a soft top-to-bottom shade of it), or the default navy.</summary>
+        private void ApplyDockColor(string hex)
+        {
+            if (!AppSettings.IsHexColor(hex))
+            {
+                SetDockLook(_defaultDockBackground, _defaultDockLine, null);
+                return;
+            }
+
+            Color top = (Color)ColorConverter.ConvertFromString(hex);
+            Color bottom = Mix(top, Colors.Black, 0.22);
+            var background = new LinearGradientBrush(top, bottom, new Point(0, 0), new Point(0, 1));
+            background.Freeze();
+
+            // Lines and the bottom glyphs need contrast on light colors as well as dark ones.
+            bool light = 0.299 * top.R + 0.587 * top.G + 0.114 * top.B > 150;
+            Brush line = CreateFrozenBrush(light ? Mix(top, Colors.Black, 0.18) : Mix(top, Colors.White, 0.10));
+            Brush glyph = light ? CreateFrozenBrush(Color.FromRgb(0x2A, 0x31, 0x3C)) : null;
+            SetDockLook(background, line, glyph);
+        }
+
+        private void SetDockLook(Brush background, Brush line, Brush glyph)
+        {
+            DockShell.Background = background;
+            DockShell.BorderBrush = line;
+            ModulesDivider.Background = line;
+            BottomDivider.Background = line;
+            foreach (KeyValuePair<TextBlock, Brush> pair in _defaultGlyphBrushes)
+            {
+                pair.Key.Foreground = glyph ?? pair.Value;
+            }
+        }
+
+        private static Color Mix(Color from, Color to, double amount)
+        {
+            return Color.FromRgb(
+                (byte)Math.Round(from.R + (to.R - from.R) * amount),
+                (byte)Math.Round(from.G + (to.G - from.G) * amount),
+                (byte)Math.Round(from.B + (to.B - from.B) * amount));
         }
 
         internal bool IsDockVisible => IsVisible && _dockShown;

@@ -117,7 +117,8 @@
                         <Border x:Name="Ring" CornerRadius="20" BorderThickness="2"
                                 BorderBrush="{TemplateBinding BorderBrush}">
                             <Border Width="30" Height="30" CornerRadius="15"
-                                    Background="{TemplateBinding Background}">
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="#2EFFFFFF" BorderThickness="1">
                                 <TextBlock x:Name="Check" Text="&#xE73E;" FontFamily="Segoe Fluent Icons"
                                            FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
                                            Foreground="{TemplateBinding Foreground}" Visibility="Collapsed"/>
@@ -285,7 +286,25 @@
                                Text="While hidden, the 50 px strip is released so maximized windows use the full width. Move the mouse to the right screen edge to bring the dock back."/>
                 </StackPanel>
 
-                <StackPanel x:Name="PageAppearance" Visibility="Collapsed">
+                <ScrollViewer x:Name="PageAppearance" Visibility="Collapsed"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="0,0,6,0">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="DOCK COLOR"/>
+                    <TextBlock Style="{StaticResource RowDescription}" Margin="2,0,0,6"
+                               Text="The background of the whole dock."/>
+                    <WrapPanel x:Name="DockSwatchPanel" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="DockColorValueText" Margin="5,12,0,0" FontSize="11.5"
+                               Foreground="#C3CAD6"/>
+                    <StackPanel Orientation="Horizontal" Margin="3,6,0,0">
+                        <Button Style="{StaticResource LinkButton}" Content="Choose custom color…"
+                                Click="PickDockColor_Click" AutomationProperties.Name="Choose custom dock color"/>
+                        <Button x:Name="ResetDockColorButton" Style="{StaticResource LinkButton}" Margin="18,0,0,0"
+                                Content="Reset to default" Click="ResetDockColor_Click"
+                                AutomationProperties.Name="Reset dock color"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource Divider}"/>
                     <TextBlock Style="{StaticResource SectionTitle}" Text="ICON COLOR"/>
                     <TextBlock Style="{StaticResource RowDescription}" Margin="2,0,0,6"
                                Text="Applies to every line icon in the dock."/>
@@ -298,14 +317,39 @@
                     <TextBlock Style="{StaticResource SectionTitle}" Text="ICON SIZE"/>
                     <TextBlock Style="{StaticResource RowDescription}" Margin="2,0,0,6"
                                Text="Sets the icon size for modules and pinned apps. Individual modules can override it."/>
-                    <ComboBox x:Name="IconSizeCombo" Style="{StaticResource SoundCombo}"
-                              HorizontalAlignment="Left"
-                              AutomationProperties.Name="Dock icon size"
-                              AutomationProperties.AutomationId="IconSizeCombo"/>
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox x:Name="IconSizeCombo" Style="{StaticResource SoundCombo}"
+                                  HorizontalAlignment="Left"
+                                  AutomationProperties.Name="Dock icon size"
+                                  AutomationProperties.AutomationId="IconSizeCombo"/>
+                        <StackPanel x:Name="CustomSizePanel" Orientation="Horizontal" Margin="12,0,0,0"
+                                    VerticalAlignment="Center" Visibility="Collapsed">
+                            <Button x:Name="SizeDownButton" Style="{StaticResource MdSecondaryButton}"
+                                    Width="32" Height="32" Padding="0" Click="SizeDown_Click"
+                                    ToolTip="Smaller" AutomationProperties.Name="Smaller icons">
+                                <TextBlock Text="&#xE738;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"/>
+                            </Button>
+                            <TextBox x:Name="CustomSizeBox" Style="{StaticResource MdInput}" Width="48" Height="32"
+                                     Margin="6,0,0,0" HorizontalContentAlignment="Center" MaxLength="2"
+                                     KeyDown="CustomSizeBox_KeyDown" LostKeyboardFocus="CustomSizeBox_LostFocus"
+                                     AutomationProperties.Name="Custom icon size in pixels"/>
+                            <TextBlock Text="px" Margin="6,0,6,0" VerticalAlignment="Center"
+                                       Foreground="{StaticResource Rd.TextMuted}" FontSize="12"/>
+                            <Button x:Name="SizeUpButton" Style="{StaticResource MdSecondaryButton}"
+                                    Width="32" Height="32" Padding="0" Click="SizeUp_Click"
+                                    ToolTip="Larger" AutomationProperties.Name="Larger icons">
+                                <TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"/>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock x:Name="CustomSizeHint" Style="{StaticResource RowDescription}" Margin="2,8,0,0"
+                               Visibility="Collapsed"
+                               Text="Any size from 16 to 40 px. Type a number or use − and +."/>
                     <Border Style="{StaticResource Divider}"/>
                     <TextBlock Foreground="{StaticResource Rd.TextMuted}" FontSize="11" TextWrapping="Wrap" LineHeight="17"
                                Text="Apps set to show their own icon keep the original shell colors."/>
                 </StackPanel>
+                </ScrollViewer>
 
                 <StackPanel x:Name="PageStartup" Visibility="Collapsed">
                     <TextBlock Style="{StaticResource SectionTitle}" Text="WINDOWS STARTUP"/>

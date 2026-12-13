@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -22,6 +23,22 @@ namespace RightDock
         public event Action<bool> AutoHideChanged;
         public event Action<Color> IconColorChanged;
         public event Action<int> IconSizeChanged;
+        public event Action<string> DockColorChanged;
+
+        /// <summary>Dock background presets; the first (null) is the built-in navy gradient.</summary>
+        private static readonly (string Hex, string Name)[] DockPresets =
+        {
+            (null, "Default navy"),
+            ("#1B1E24", "Graphite"),
+            ("#0F1C33", "Midnight blue"),
+            ("#0D2621", "Deep green"),
+            ("#22152E", "Plum"),
+            ("#2B1418", "Wine"),
+            ("#2C333F", "Slate"),
+            ("#000000", "Black"),
+        };
+
+        private static readonly Color DefaultDockSwatch = Color.FromRgb(0x12, 0x17, 0x21);
 
         private static readonly Color[] Presets =
         {
@@ -42,6 +59,8 @@ namespace RightDock
         private readonly ModuleManager _modules;
         private readonly List<Button> _swatchButtons = new List<Button>();
         private Button _customSwatch;
+        private readonly List<Button> _dockSwatchButtons = new List<Button>();
+        private Button _dockCustomSwatch;
         private Brush _iconBrush;
         private Color _currentColor;
         private readonly DataBackupService _backup;
@@ -62,6 +81,7 @@ namespace RightDock
             _iconBrush = CreateFrozenBrush(_currentColor);
 
             BuildSwatches();
+            BuildDockSwatches();
             BuildSoundPickers();
             BuildIconSizePicker();
             RebuildModulesPage();
@@ -117,18 +137,175 @@ namespace RightDock
                 IconSizeCombo.Items.Add(IconSizeLabel(size));
             }
 
-            int index = Array.IndexOf(AppSettings.IconSizeOptions, AppSettings.NormalizeIconSize(_settings.IconSize));
-            IconSizeCombo.SelectedIndex = index < 0 ? 1 : index;
+            int customIndex = IconSizeCombo.Items.Add("Custom…");
+
+            int current = AppSettings.NormalizeIconSize(_settings.IconSize);
+            int index = Array.IndexOf(AppSettings.IconSizeOptions, current);
+            IconSizeCombo.SelectedIndex = index < 0 ? customIndex : index;
+            ApplyIconSize(current);
+            ShowCustomSize(index < 0);
 
             IconSizeCombo.SelectionChanged += (_, __) =>
             {
-                int size = IconSizeAt(IconSizeCombo.SelectedIndex);
-                if (size <= 0 || size == _settings.IconSize) return;
+                if (IconSizeCombo.SelectedIndex == customIndex)
+                {
+                    // Start from the current size; − / + and typing take it from there.
+                    CustomSizeBox.Text = AppSettings.NormalizeIconSize(_settings.IconSize).ToString();
+                    ShowCustomSize(true);
+                    return;
+                }
 
-                _settings.IconSize = size;
-                SettingsStore.Save(_settings);
-                IconSizeChanged?.Invoke(size);
+                ShowCustomSize(false);
+                int size = IconSizeAt(IconSizeCombo.SelectedIndex);
+                if (size > 0) ApplyIconSize(size);
             };
+        }
+
+        private void ShowCustomSize(bool show)
+        {
+            CustomSizePanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            CustomSizeHint.Visibility = CustomSizePanel.Visibility;
+        }
+
+        private void ApplyIconSize(int size)
+        {
+            size = AppSettings.NormalizeIconSize(size);
+            CustomSizeBox.Text = size.ToString();
+            SizeDownButton.IsEnabled = size > AppSettings.MinCustomIconSize;
+            SizeUpButton.IsEnabled = size < AppSettings.MaxCustomIconSize;
+            if (size == _settings.IconSize) return;
+
+            _settings.IconSize = size;
+            SettingsStore.Save(_settings);
+            IconSizeChanged?.Invoke(size);
+        }
+
+        private void SizeDown_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyIconSize(AppSettings.NormalizeIconSize(_settings.IconSize) - 1);
+        }
+
+        private void SizeUp_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyIconSize(AppSettings.NormalizeIconSize(_settings.IconSize) + 1);
+        }
+
+        private void CustomSizeBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter) return;
+            CommitCustomSize();
+            e.Handled = true;
+        }
+
+        private void CustomSizeBox_LostFocus(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            CommitCustomSize();
+        }
+
+        private void CommitCustomSize()
+        {
+            if (int.TryParse(CustomSizeBox.Text.Trim(), out int size))
+            {
+                ApplyIconSize(size);
+            }
+            else
+            {
+                CustomSizeBox.Text = AppSettings.NormalizeIconSize(_settings.IconSize).ToString();
+            }
+        }
+
+        // ---- Dock color ----------------------------------------------------------------
+
+        private void BuildDockSwatches()
+        {
+            foreach ((string hex, string name) in DockPresets)
+            {
+                string captured = hex;
+                var button = new Button
+                {
+                    Style = (Style)FindResource("Swatch"),
+                    Background = CreateFrozenBrush(hex == null ? DefaultDockSwatch : ParseColor(hex, DefaultDockSwatch)),
+                    ToolTip = name,
+                };
+                AutomationProperties.SetName(button, name + " dock color");
+                button.Click += (_, __) => ApplyDockColor(captured);
+
+                DockSwatchPanel.Children.Add(button);
+                _dockSwatchButtons.Add(button);
+            }
+
+            _dockCustomSwatch = new Button
+            {
+                Style = (Style)FindResource("Swatch"),
+                Background = (Brush)FindResource("Rainbow"),
+                ToolTip = "Custom color",
+            };
+            AutomationProperties.SetName(_dockCustomSwatch, "Custom dock color");
+            _dockCustomSwatch.Click += (_, __) => PickDockColor();
+            DockSwatchPanel.Children.Add(_dockCustomSwatch);
+
+            UpdateDockSwatches();
+        }
+
+        private void UpdateDockSwatches()
+        {
+            string current = AppSettings.IsHexColor(_settings.DockColor) ? _settings.DockColor.ToUpperInvariant() : null;
+            bool preset = false;
+            for (int i = 0; i < DockPresets.Length; i++)
+            {
+                bool selected = string.Equals(DockPresets[i].Hex, current, StringComparison.OrdinalIgnoreCase);
+                preset |= selected;
+                SetSwatchSelected(_dockSwatchButtons[i], selected, Brushes.White);
+            }
+
+            Color customColor = ParseColor(current, DefaultDockSwatch);
+            SetSwatchSelected(_dockCustomSwatch, !preset, IsLight(customColor) ? Brushes.Black : Brushes.White);
+            _dockCustomSwatch.Background = preset
+                ? (Brush)FindResource("Rainbow")
+                : CreateFrozenBrush(customColor);
+
+            DockColorValueText.Text = current == null
+                ? "Current color   Default navy"
+                : "Current color   " + current;
+            ResetDockColorButton.Visibility = current == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void ApplyDockColor(string hex)
+        {
+            string value = AppSettings.IsHexColor(hex) ? hex.ToUpperInvariant() : null;
+            if (string.Equals(value, _settings.DockColor, StringComparison.OrdinalIgnoreCase)) return;
+
+            _settings.DockColor = value;
+            SettingsStore.Save(_settings);
+            UpdateDockSwatches();
+            DockColorChanged?.Invoke(value);
+        }
+
+        private void PickDockColor_Click(object sender, RoutedEventArgs e)
+        {
+            PickDockColor();
+        }
+
+        private void ResetDockColor_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyDockColor(null);
+        }
+
+        private void PickDockColor()
+        {
+            Color current = ParseColor(_settings.DockColor, DefaultDockSwatch);
+            using (var dialog = new System.Windows.Forms.ColorDialog
+            {
+                FullOpen = true,
+                Color = System.Drawing.Color.FromArgb(current.R, current.G, current.B),
+            })
+            {
+                var owner = new Win32Window(new WindowInteropHelper(this).Handle);
+                if (dialog.ShowDialog(owner) == System.Windows.Forms.DialogResult.OK)
+                {
+                    ApplyDockColor(ToHex(Color.FromRgb(dialog.Color.R, dialog.Color.G, dialog.Color.B)));
+                }
+            }
         }
 
         private static string IconSizeLabel(int size)

@@ -13,12 +13,19 @@ namespace RightDock
 
         public static readonly int[] IconSizeOptions = { 20, 26, 30, 34 };
 
+        // A custom icon size can be anything that still fits the 40 px dock button.
+        public const int MinCustomIconSize = 16;
+        public const int MaxCustomIconSize = 40;
+
         public bool AutoHide { get; set; } = true;
         internal const string DefaultIconColor = "#C3CAD6";
         internal const string LegacyDefaultIconColor = "#A9A9A9";
 
         public string IconColor { get; set; } = DefaultIconColor;
         public int IconSize { get; set; } = DefaultIconSize;
+
+        /// <summary>Dock background "#RRGGBB"; empty means the built-in navy gradient.</summary>
+        public string DockColor { get; set; }
         public bool NotificationsEnabled { get; set; } = true;
         public string FocusSound { get; set; } = Ringtones.DefaultFocus;
         public string ReminderSound { get; set; } = BellSynth.DefaultReminder;
@@ -63,7 +70,8 @@ namespace RightDock
 
         public static int NormalizeIconSize(int size)
         {
-            return Array.IndexOf(IconSizeOptions, size) >= 0 ? size : DefaultIconSize;
+            if (size <= 0) return DefaultIconSize;
+            return Math.Max(MinCustomIconSize, Math.Min(MaxCustomIconSize, size));
         }
     }
 
@@ -86,6 +94,7 @@ namespace RightDock
                     settings.IconColor = AppSettings.DefaultIconColor;
                 }
                 settings.IconSize = AppSettings.NormalizeIconSize(settings.IconSize);
+                if (!AppSettings.IsHexColor(settings.DockColor)) settings.DockColor = null;
                 if (!Ringtones.IsValid(settings.FocusSound)) settings.FocusSound = Ringtones.DefaultFocus;
                 if (Array.IndexOf(AppSettings.FocusMinuteOptions, settings.FocusMinutes) < 0) settings.FocusMinutes = 25;
                 if (Array.IndexOf(AppSettings.BreakMinuteOptions, settings.BreakMinutes) < 0) settings.BreakMinutes = 5;
