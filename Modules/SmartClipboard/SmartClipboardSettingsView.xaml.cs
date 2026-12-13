@@ -159,7 +159,7 @@ namespace RightDock.Modules.SmartClipboard
         private static void ShowStatus(TextBlock target, string text, bool error)
         {
             target.Text = text;
-            target.Foreground = ModuleUtil.Brush(error ? "#FF9A9A" : "#9CC7E9");
+            target.Foreground = ModuleUtil.Brush(error ? "#FF6B78" : "#1FD8A0");
             target.Visibility = Visibility.Visible;
         }
     }

@@ -74,25 +74,25 @@
 
                         <Grid Width="126" Height="126" Margin="0,0,20,0" HorizontalAlignment="Left">
                             <Ellipse x:Name="BreathCircle" Width="118" Height="118"
-                                     Fill="#1F9CC7E9" Stroke="#4D9CC7E9" StrokeThickness="1.5"
+                                     Fill="#1F1FD8A0" Stroke="#4D1FD8A0" StrokeThickness="1.5"
                                      RenderTransformOrigin="0.5,0.5">
                                 <Ellipse.RenderTransform>
                                     <ScaleTransform x:Name="BreathScale" ScaleX="0.74" ScaleY="0.74"/>
                                 </Ellipse.RenderTransform>
                             </Ellipse>
                             <TextBlock x:Name="CirclePhaseText" Text="Ready" FontSize="13"
-                                       Foreground="#CFE6F8" FontWeight="SemiBold"
+                                       Foreground="#46E3B4" FontWeight="SemiBold"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
 
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <TextBlock x:Name="PhaseTitleText" Text="Guided breathing" FontSize="21"
-                                       FontWeight="SemiBold" Foreground="#F5F5F5"
+                                       FontWeight="SemiBold" Foreground="#EEF1F6"
                                        AutomationProperties.AutomationId="BreatheExpandedPhaseText"/>
                             <TextBlock x:Name="PhaseDetailText" Style="{StaticResource MdCaption}" Margin="0,2,0,0"
                                        Text="Pick a pattern and press start."/>
                             <TextBlock x:Name="CountdownText" Text="00:00" FontSize="30" FontWeight="SemiBold"
-                                       Foreground="#9CC7E9" Margin="0,4,0,0"
+                                       Foreground="#1FD8A0" Margin="0,4,0,0"
                                        AutomationProperties.AutomationId="BreatheExpandedCountdown"/>
                             <TextBlock x:Name="CycleText" Style="{StaticResource MdCaption}"
                                        AutomationProperties.AutomationId="BreatheExpandedCycleText"/>
@@ -140,7 +140,7 @@
                 <StackPanel>
                     <Grid>
                         <StackPanel>
-                            <TextBlock x:Name="NextBreakText" Text="Off" FontSize="15" Foreground="#F0F0F0"
+                            <TextBlock x:Name="NextBreakText" Text="Off" FontSize="15" Foreground="#EEF1F6"
                                        AutomationProperties.AutomationId="ScreenBreakNextText"/>
                             <TextBlock x:Name="ScreenBreakHint" Style="{StaticResource MdCaption}"
                                        Text="Look 20 feet away for 20 seconds, then stand up and stretch."/>

@@ -112,11 +112,11 @@ namespace RightDock
 
         private static class Theme
         {
-            internal static readonly Color Back = Color.FromArgb(0x1C, 0x1C, 0x1C);
-            internal static readonly Color Text = Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF);
-            internal static readonly Color Hover = Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF);
-            internal static readonly Color Edge = Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF);
-            internal static readonly Color Divider = Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF);
+            internal static readonly Color Back = Color.FromArgb(0x15, 0x1A, 0x23);
+            internal static readonly Color Text = Color.FromArgb(0xEE, 0xF1, 0xF6);
+            internal static readonly Color Hover = Color.FromArgb(0x26, 0x2E, 0x3B);
+            internal static readonly Color Edge = Color.FromArgb(0x33, 0x40, 0x52);
+            internal static readonly Color Divider = Color.FromArgb(0x26, 0x2E, 0x3B);
         }
 
         private sealed class DarkColorTable : ProfessionalColorTable

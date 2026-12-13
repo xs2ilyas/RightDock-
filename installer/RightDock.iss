@@ -1,9 +1,10 @@
 ; RightDock installer definition for Inno Setup 6.
 ; Build with: tools\publish.ps1 -Installer
-; The published build is framework-dependent and requires the .NET 5 Desktop Runtime.
+; The published build is framework-dependent and requires the free .NET 10 Desktop Runtime
+; (or publish with -SelfContained to bundle it).
 
 #define MyAppName "Right Dock"
-#define MyAppVersion "1.14.0"
+#define MyAppVersion "2.0.0"
 #define MyAppPublisher "RightDock"
 #define MyAppExeName "RightDock.exe"
 

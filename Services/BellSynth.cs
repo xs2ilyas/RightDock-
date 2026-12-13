@@ -36,6 +36,13 @@ namespace RightDock.Services
             internal double[] Ratios;
             internal double[] Gains;
             internal double Beating;
+
+            // Optional melody: each strike starts at Offsets[i] seconds at Fundamental * Notes[i].
+            internal double[] Offsets;
+            internal double[] Notes;
+
+            // Optional gate: strikes are cut off quickly after this many seconds (beeps).
+            internal double NoteLength;
         }
 
         private static readonly Voice[] Voices =
@@ -110,7 +117,50 @@ namespace RightDock.Services
                 Ratios = new[] { 1.0, 1.5, 2.0, 3.0 }, Gains = new[] { 1.0, 0.5, 0.25, 0.1 },
                 Beating = 0,
             },
+            new Voice
+            {
+                Option = new SoundOption("ascend", "Rising Chime"),
+                Fundamental = 523.25, Duration = 1.9, Decay = 3.6, Attack = 0.002,
+                Ratios = new[] { 1.0, 2.0, 3.0 }, Gains = new[] { 1.0, 0.32, 0.1 },
+                Offsets = new[] { 0.0, 0.14, 0.28, 0.42 }, Notes = new[] { 1.0, 1.26, 1.498, 2.0 },
+            },
+            new Voice
+            {
+                Option = new SoundOption("doorbell", "Doorbell"),
+                Fundamental = 523.25, Duration = 2.2, Decay = 2.1, Attack = 0.003,
+                Ratios = new[] { 1.0, 2.0, 3.0 }, Gains = new[] { 1.0, 0.38, 0.14 },
+                Offsets = new[] { 0.0, 0.5 }, Notes = new[] { 1.26, 1.0 },
+            },
+            new Voice
+            {
+                Option = new SoundOption("alarm", "Digital Alarm"),
+                Fundamental = 1760, Duration = 1.05, Decay = 0.6, Attack = 0.004,
+                Ratios = new[] { 1.0, 3.0, 5.0 }, Gains = new[] { 1.0, 0.3, 0.15 },
+                Offsets = new[] { 0.0, 0.16, 0.32, 0.48 }, Notes = new[] { 1.0, 1.0, 1.0, 1.0 },
+                NoteLength = 0.1,
+            },
+            new Voice
+            {
+                Option = new SoundOption("kalimba", "Kalimba"),
+                Fundamental = 783.99, Duration = 1.9, Decay = 4.6, Attack = 0.001,
+                Ratios = new[] { 1.0, 2.0, 5.9 }, Gains = new[] { 1.0, 0.22, 0.1 },
+                Offsets = new[] { 0.0, 0.17, 0.34, 0.68 }, Notes = new[] { 1.0, 1.26, 1.498, 1.0 },
+            },
+            new Voice
+            {
+                Option = new SoundOption("sunrise", "Sunrise"),
+                Fundamental = 523.25, Duration = 2.5, Decay = 1.9, Attack = 0.02,
+                Ratios = new[] { 1.0, 2.0, 3.0 }, Gains = new[] { 1.0, 0.28, 0.12 },
+                Offsets = new[] { 0.0, 0.26, 0.52 }, Notes = new[] { 1.0, 1.498, 2.52 },
+            },
         };
+
+        /// <summary>Length of a generated tone in seconds.</summary>
+        internal static double DurationOf(string key)
+        {
+            Voice voice = Find(key) ?? Voices[0];
+            return voice.Duration;
+        }
 
         internal static IReadOnlyList<SoundOption> Catalog
         {
@@ -141,29 +191,49 @@ namespace RightDock.Services
             int attack = Math.Max(1, (int)(voice.Attack * SampleRate));
             int release = Math.Min(samples, (int)(0.06 * SampleRate));
 
+            double[] offsets = voice.Offsets ?? new[] { 0.0 };
+            double[] notes = voice.Notes ?? new[] { 1.0 };
+
             for (int i = 0; i < samples; i++)
             {
-                double t = (double)i / SampleRate;
-                double envelope = Math.Exp(-voice.Decay * t);
-                if (i < attack) envelope *= (double)i / attack;
+                double now = (double)i / SampleRate;
+                double value = 0;
+
+                for (int n = 0; n < offsets.Length; n++)
+                {
+                    double t = now - offsets[n];
+                    if (t < 0) continue;
+
+                    double envelope = Math.Exp(-voice.Decay * t);
+                    int local = (int)(t * SampleRate);
+                    if (local < attack) envelope *= (double)local / attack;
+                    if (voice.NoteLength > 0 && t > voice.NoteLength)
+                    {
+                        envelope *= Math.Exp(-(t - voice.NoteLength) * 60);
+                    }
+
+                    double fundamental = voice.Fundamental * notes[Math.Min(n, notes.Length - 1)];
+                    double strike = 0;
+                    for (int p = 0; p < voice.Ratios.Length; p++)
+                    {
+                        double phase = 2 * Math.PI * fundamental * voice.Ratios[p] * t + p * 0.7;
+                        strike += voice.Gains[p] * Math.Sin(phase);
+                    }
+
+                    if (voice.Beating > 0)
+                    {
+                        strike += 0.35 * Math.Sin(2 * Math.PI * (fundamental + voice.Beating) * t);
+                    }
+
+                    value += strike * envelope;
+                }
+
                 if (i >= samples - release)
                 {
-                    envelope *= (double)(samples - i) / release;
+                    value *= (double)(samples - i) / release;
                 }
 
-                double value = 0;
-                for (int p = 0; p < voice.Ratios.Length; p++)
-                {
-                    double phase = 2 * Math.PI * voice.Fundamental * voice.Ratios[p] * t + p * 0.7;
-                    value += voice.Gains[p] * Math.Sin(phase);
-                }
-
-                if (voice.Beating > 0)
-                {
-                    value += 0.35 * Math.Sin(2 * Math.PI * (voice.Fundamental + voice.Beating) * t);
-                }
-
-                data[i] = value * envelope;
+                data[i] = value;
             }
 
             double peak = 0;

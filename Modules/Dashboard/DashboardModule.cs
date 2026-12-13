@@ -18,17 +18,7 @@ namespace RightDock.Modules.Dashboard
 
         internal TaskCounts Tasks { get; set; } = new TaskCounts();
 
-        internal int HabitsDone { get; set; }
-
-        internal int HabitsTotal { get; set; }
-
-        internal int BestHabitStreak { get; set; }
-
-        internal int MedicationTaken { get; set; }
-
-        internal int MedicationPlanned { get; set; }
-
-        internal string NextDoseText { get; set; } = "No medication scheduled";
+        internal List<TaskItem> TodayTasks { get; set; } = new List<TaskItem>();
 
         internal int RemindersActive { get; set; }
 
@@ -36,25 +26,31 @@ namespace RightDock.Modules.Dashboard
 
         internal string NextReminderText { get; set; } = "No active reminders";
 
+        internal List<ReminderItem> UpcomingReminders { get; set; } = new List<ReminderItem>();
+
         internal int NotesActive { get; set; }
 
         internal int NotesPinned { get; set; }
 
         internal int NotesArchived { get; set; }
 
-        internal List<HealthMetricState> Health { get; set; } = new List<HealthMetricState>();
+        internal List<NoteItem> RecentNotes { get; set; } = new List<NoteItem>();
+
+        internal int PromptCount { get; set; }
+
+        internal int ClipboardCount { get; set; }
     }
 
+    /// <summary>Daily overview across focus, tasks, reminders, notes, prompts and the clipboard.</summary>
     internal sealed class DashboardModule : ProductivityModule
     {
         private ModuleContext _context;
         private TaskStore _tasks;
         private FocusStore _focus;
-        private HabitStore _habits;
-        private MedicationStore _medication;
         private ReminderStore _reminders;
         private NoteStore _notes;
-        private HealthStore _health;
+        private PromptStore _prompts;
+        private ClipboardStore _clipboard;
 
         internal event Action Changed;
 
@@ -64,7 +60,7 @@ namespace RightDock.Modules.Dashboard
 
         public override string Name => "Dashboard";
 
-        public override string Description => "Daily overview with focus, task, habit, medication and health widgets.";
+        public override string Description => "Your day at a glance: focus time, tasks, reminders and notes.";
 
         public override string IconKey => "lucide:layout-dashboard";
 
@@ -73,11 +69,10 @@ namespace RightDock.Modules.Dashboard
             _context = context;
             _tasks = new TaskStore(context.Database);
             _focus = new FocusStore(context.Database);
-            _habits = new HabitStore(context.Database);
-            _medication = new MedicationStore(context.Database);
             _reminders = new ReminderStore(context.Database);
             _notes = new NoteStore(context.Database);
-            _health = new HealthStore(context.Database);
+            _prompts = new PromptStore(context.Database);
+            _clipboard = new ClipboardStore(context.Database);
         }
 
         public override void Activate()
@@ -107,30 +102,23 @@ namespace RightDock.Modules.Dashboard
                 snapshot.FocusWeekSeconds = focus.DailySecondsOldestFirst;
 
                 snapshot.Tasks = _tasks?.Counts(DateTime.Today) ?? new TaskCounts();
-
-                List<HabitItem> habits = _habits?.Load() ?? new List<HabitItem>();
-                snapshot.HabitsDone = habits.Count(habit => habit.TodayCompleted);
-                snapshot.HabitsTotal = habits.Count;
-                snapshot.BestHabitStreak = habits.Count == 0 ? 0 : habits.Max(habit => habit.CurrentStreak);
-
-                List<MedicationDose> doses = _medication?.Today() ?? new List<MedicationDose>();
-                snapshot.MedicationTaken = doses.Count(dose => dose.Status == "taken");
-                snapshot.MedicationPlanned = doses.Count;
-
-                MedicationDose nextDose = doses
-                    .Where(dose => dose.IsActionable)
-                    .OrderBy(dose => dose.EffectiveUtc)
-                    .FirstOrDefault();
-                snapshot.NextDoseText = nextDose == null
-                    ? (doses.Count == 0 ? "No medication scheduled" : "No doses left today")
-                    : nextDose.MedicationName + " · " + nextDose.TimeLabel;
+                snapshot.TodayTasks = (_tasks?.Query("today", null) ?? new List<TaskItem>())
+                    .OrderBy(task => task.IsCompleted)
+                    .ThenByDescending(task => task.IsOverdue)
+                    .ThenByDescending(task => task.Priority)
+                    .Take(6)
+                    .ToList();
 
                 List<ReminderItem> reminders = _reminders?.Active() ?? new List<ReminderItem>();
                 DateTime now = DateTime.UtcNow;
                 snapshot.RemindersActive = reminders.Count;
                 snapshot.RemindersOverdue = reminders.Count(reminder => reminder.EffectiveDueUtc < now);
+                snapshot.UpcomingReminders = reminders.OrderBy(reminder => reminder.EffectiveDueUtc).Take(5).ToList();
 
-                ReminderItem nextReminder = reminders.FirstOrDefault(reminder => reminder.EffectiveDueUtc >= now)
+                ReminderItem nextReminder = reminders
+                    .Where(reminder => reminder.EffectiveDueUtc >= now)
+                    .OrderBy(reminder => reminder.EffectiveDueUtc)
+                    .FirstOrDefault()
                     ?? reminders.FirstOrDefault();
                 snapshot.NextReminderText = nextReminder == null
                     ? "No active reminders"
@@ -140,8 +128,14 @@ namespace RightDock.Modules.Dashboard
                 snapshot.NotesActive = notes.Count;
                 snapshot.NotesPinned = notes.Count(note => note.IsPinned);
                 snapshot.NotesArchived = _notes?.CountArchived() ?? 0;
+                snapshot.RecentNotes = notes
+                    .OrderByDescending(note => note.IsPinned)
+                    .ThenByDescending(note => note.UpdatedUtc)
+                    .Take(4)
+                    .ToList();
 
-                snapshot.Health = _health?.Load() ?? new List<HealthMetricState>();
+                snapshot.PromptCount = _prompts?.Query().Count ?? 0;
+                snapshot.ClipboardCount = _clipboard?.Count() ?? 0;
 
                 Snapshot = snapshot;
             }
@@ -153,9 +147,29 @@ namespace RightDock.Modules.Dashboard
             Changed?.Invoke();
         }
 
+        internal static string Greeting(DateTime local)
+        {
+            if (local.Hour < 5) return "Good night";
+            if (local.Hour < 12) return "Good morning";
+            if (local.Hour < 17) return "Good afternoon";
+            return "Good evening";
+        }
+
+        /// <summary>Opens another module's panel next to the dock (or its full view when it has no panel).</summary>
         internal void OpenModule(string moduleId)
         {
             _context?.OpenExpanded?.Invoke(moduleId);
+        }
+
+        /// <summary>Opens a module's small panel (used for modules without a full view).</summary>
+        internal void OpenPanel(string moduleId)
+        {
+            _context?.ToggleCompact?.Invoke(moduleId);
+        }
+
+        internal void OpenFocusTimer()
+        {
+            _context?.ToggleCompact?.Invoke("focus");
         }
 
         internal void OpenDashboard()

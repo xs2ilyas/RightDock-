@@ -11,8 +11,12 @@
 > icon customization (dock-wide icon size, per-module glyph/color/size overrides) +
 > Prompts module (saved prompts with copy, edit and delete) + Smart Clipboard module
 > (clipboard history, snippets, human-like Unicode typing, Ctrl + Win panel) complete.
-> Next up: post-1.14 maintenance (see §20 known limitations).
-> Last updated: 2026-12-05.
+> **2.0.0** — moved to .NET 10 LTS, redesigned every surface around a shared design
+> system, rebuilt Focus (own window, compact bar, breaks, three-ring ringtones with
+> built-in, Windows and custom sounds) and retired Habits, Medication, Health &
+> Lifestyle, Calendar, Statistics and Learning (data kept in the database).
+> Next up: post-2.0 maintenance (see §20 known limitations).
+> Last updated: 2026-12-13.
 
 Status legend: **✔ Done** · **✔ Tested** (verified on a live Windows 11 session) ·
 **◻ Pending** · **△ Partial**

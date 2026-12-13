@@ -1,11 +1,36 @@
 # RightDock — Project Architecture
 
-> Current release: **1.14.0** (launcher + Phase 1 infrastructure + Phase 2 productivity
-> modules + Phase 3 personal tracking + Phase 4 planning and insight + Phase 5 quick
-> tools and learning + Phase 6 hardening + Phase 7 bell sounds + Phase 8 focus mini
-> timer + Phase 9 system tray icon + fullscreen recovery + icon customization + Prompts
-> + Smart Clipboard)
-> Target direction: native Windows **Productivity & Life Management Dock** (see §11)
+> Current release: **2.0.0** — .NET 10 (LTS), full visual redesign, a rebuilt Focus
+> timer (own window, compact bar, focus/break cycle, three-ring ringtones) and a focused
+> set of eight modules: Dashboard, Focus, Tasks, Reminders, Notes, Quick Tools, Prompts,
+> Smart Clipboard. Habits, Medication, Health & Lifestyle, Calendar, Statistics and
+> Learning were retired; their tables remain in the schema so user data is preserved.
+> Sections below that describe retired modules are kept as history (see §0).
+> Target direction: native Windows **Productivity Dock** (see §11)
+
+## 0. What changed in 2.0.0
+
+- **Runtime** — `net10.0-windows`, Microsoft.Data.Sqlite 10.0.x; the build is warning-free.
+- **Design system** — `Modules/ModuleTheme.xaml` holds colour tokens (`Rd.*` brushes:
+  navy surfaces, mint accent `#1FD8A0`, danger/warning/info) and every shared control
+  style (cards, accent cards, tiles, chips, toggles, combos, inputs, icon buttons, slim
+  scrollbars). `Modules/Palette.cs` mirrors the tokens for code-built UI. The dock,
+  popups, Settings, icon picker, tray menu, notices and app icon all use them.
+- **Popups** — `ModulePopupWindow` shows an icon tile, title, an **Open full view** button
+  (`IProductivityModule.HasExpandedView`) and close; the header icon follows the dock's
+  per-module icon. `ModuleManager.PanelsChanged` drives the active indicator on dock
+  buttons.
+- **Custom surfaces** — `ICustomSurfaceModule` lets a module own its window instead of a
+  popup. Focus uses it: `FocusWindow` (full panel with `ProgressRing`, settings side panel,
+  compact bar) anchored top-right next to the dock, draggable, with saved position/pin.
+- **Focus engine** — `FocusModule` runs focus and break phases from one 200 ms dispatcher
+  timer, auto-starts breaks/focus per settings, records focus sessions (≥ 60 s) in
+  `FocusSessions`, and raises notices.
+- **Ringtones** — `Services/Ringtones.cs` lists silent, 15 synthesized tones
+  (`BellSynth`), Windows `Alarm01–10` / `Ring01–10` WAVs and a user file;
+  `SoundService.PlayFocusComplete/PlayBreakComplete` ring three times (≤ 6 s per ring,
+  0.4 s gap) via `SoundPlayer` or `MediaPlayer`; `RingtonePicker` fills the shared combo.
+
 
 RightDock is a single-process WPF application that renders a 50 px taskbar-like dock on
 the right edge of the primary monitor. It reserves desktop work area through the Windows
@@ -26,7 +51,7 @@ module executables, background services, or third-party UI frameworks are used.
 
 | Item | Choice |
 | --- | --- |
-| Language / runtime | C# 9, .NET 5 (`net5.0-windows`) |
+| Language / runtime | C#, .NET 10 LTS (`net10.0-windows`) |
 | UI framework | WPF (`UseWPF`), plus `UseWindowsForms` only for the native `ColorDialog` |
 | Windows integration | Win32 P/Invoke (`shell32`, `user32`, `dwmapi`), registry |
 | Persistence | `System.Text.Json` files + SQLite (`Microsoft.Data.Sqlite`) under `%APPDATA%\RightDock` |
@@ -558,7 +583,7 @@ Release tooling:
 The installer is Inno Setup 6 (`installer/RightDock.iss`): per-user install under
 `{autopf}\RightDock`, x64, Windows 10 1809+, Start Menu and optional desktop icons,
 `AppMutex=Local\RightDock.SingleInstance`, and the same framework-dependent files as the
-portable ZIP. The .NET 5 Desktop Runtime is a documented prerequisite; no installer is
+portable ZIP. The .NET 10 Desktop Runtime is a documented prerequisite; no installer is
 included in source control because `dist/` is generated.
 
 ---
@@ -878,7 +903,7 @@ maintenance in Settings.
 - **Data & Backup tab** (`SettingsWindow`) — shows the database path, schema, size and row
   total; "Open data folder", "Run integrity check", "Create backup…", "Restore backup…",
   "Copy diagnostics". Status lines turn green on success and red on failure. The About row
-  reads `RightDock <version> · .NET 5 · schema v6`.
+  reads `RightDock <version> · .NET <major> · schema v6`.
 - **Restart flow** — restore stages the archive, then `Process.Start(exe, "--restart")`
   and `Application.Shutdown()`. The new process waits on the instance mutex and applies
   the staged restore before opening SQLite, so no module ever sees a replaced database.

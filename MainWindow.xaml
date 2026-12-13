@@ -6,49 +6,72 @@
         WindowStyle="None" ResizeMode="NoResize"
         ShowInTaskbar="False" ShowActivated="False" Topmost="True"
         WindowStartupLocation="Manual" Left="-10000" Top="-10000"
-        Background="#FF1C1C1C"
-        FontFamily="Segoe UI Variable Text, Segoe UI"
+        Background="{StaticResource Rd.Dock}"
+        FontFamily="{StaticResource Rd.Font}"
         TextOptions.TextFormattingMode="Display"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
-    <Border BorderBrush="#26FFFFFF" BorderThickness="1,0,0,0" Background="#FF1C1C1C">
+    <Border BorderBrush="#222A36" BorderThickness="1,0,0,0">
+        <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Offset="0" Color="#121721"/>
+                <GradientStop Offset="1" Color="#0D1117"/>
+            </LinearGradientBrush>
+        </Border.Background>
         <Grid>
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <ScrollViewer Grid.Row="0" Margin="0,8,0,0"
+            <!-- Brand mark -->
+            <Border Grid.Row="0" Width="30" Height="30" CornerRadius="9" Margin="0,12,0,6"
+                    HorizontalAlignment="Center" ToolTip="Right Dock" ToolTipService.Placement="Left">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Offset="0" Color="#2BE3AE"/>
+                        <GradientStop Offset="1" Color="#14B386"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Grid>
+                    <Ellipse Width="16" Height="16" Stroke="{StaticResource Rd.OnAccent}" StrokeThickness="2.4"/>
+                    <Ellipse Width="5" Height="5" Fill="{StaticResource Rd.OnAccent}"/>
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" Margin="0,6,0,0"
                           VerticalScrollBarVisibility="Hidden"
                           HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
                     <StackPanel x:Name="ModulesPanel"/>
-                    <Border x:Name="ModulesDivider" Height="1" Background="#1FFFFFFF"
-                            Margin="9,6,9,6" Visibility="Collapsed"/>
+                    <Border x:Name="ModulesDivider" Height="1" Background="#222A36"
+                            Margin="11,8,11,8" Visibility="Collapsed"/>
                     <StackPanel x:Name="AppsPanel"/>
                 </StackPanel>
             </ScrollViewer>
 
-            <StackPanel Grid.Row="1" Margin="0,4,0,12">
+            <StackPanel Grid.Row="2" Margin="0,4,0,12">
+                <Border Height="1" Background="#222A36" Margin="11,0,11,8"/>
                 <Button x:Name="AddButton" Style="{StaticResource DockButton}"
                         AutomationProperties.Name="Add app"
                         ToolTip="Add app" ToolTipService.Placement="Left"
                         Click="AddButton_Click">
-                    <TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons" FontSize="16"
-                               Foreground="#E6FFFFFF"/>
+                    <TextBlock Text="&#xE710;" FontFamily="{StaticResource Rd.Icons}" FontSize="15"
+                               Foreground="#B4BDCB"/>
                 </Button>
                 <Button x:Name="SettingsButton" Style="{StaticResource DockButton}"
                         AutomationProperties.Name="Settings"
                         ToolTip="Settings" ToolTipService.Placement="Left"
-                        Margin="0,2,0,0" Click="SettingsButton_Click">
-                    <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons" FontSize="16"
-                               Foreground="#E6FFFFFF"/>
+                        Margin="0,3,0,0" Click="SettingsButton_Click">
+                    <TextBlock Text="&#xE713;" FontFamily="{StaticResource Rd.Icons}" FontSize="15"
+                               Foreground="#B4BDCB"/>
                 </Button>
                 <Button x:Name="CloseButton" Style="{StaticResource DockButton}"
                         AutomationProperties.Name="Close dock"
                         ToolTip="Close dock" ToolTipService.Placement="Left"
-                        Margin="0,2,0,0" Click="CloseButton_Click">
-                    <TextBlock Text="&#xE711;" FontFamily="Segoe Fluent Icons" FontSize="14"
-                               Foreground="#E6FFFFFF"/>
+                        Margin="0,3,0,0" Click="CloseButton_Click">
+                    <TextBlock Text="&#xE7E8;" FontFamily="{StaticResource Rd.Icons}" FontSize="14"
+                               Foreground="#7D8798"/>
                 </Button>
             </StackPanel>
         </Grid>

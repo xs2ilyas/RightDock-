@@ -47,7 +47,7 @@
             <StackPanel>
                 <Grid Margin="0,0,0,12">
                     <TextBlock x:Name="EditorTitle" Style="{StaticResource MdTitle}" Text="New note"/>
-                    <TextBlock x:Name="StatusText" FontSize="10.5" Foreground="#9CC7E9"
+                    <TextBlock x:Name="StatusText" FontSize="10.5" Foreground="#1FD8A0"
                                HorizontalAlignment="Right" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" MaxWidth="360"/>
                 </Grid>
@@ -79,7 +79,7 @@
                          AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
                          VerticalScrollBarVisibility="Auto" TextChanged="Editor_TextChanged"/>
 
-                <TextBlock x:Name="ErrorText" Foreground="#FF9A9A" FontSize="11" Margin="1,8,0,0"
+                <TextBlock x:Name="ErrorText" Foreground="#FF6B78" FontSize="11" Margin="1,8,0,0"
                            TextWrapping="Wrap" Visibility="Collapsed"/>
 
                 <Grid Margin="0,14,0,0">

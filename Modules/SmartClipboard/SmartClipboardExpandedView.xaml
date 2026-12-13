@@ -50,7 +50,7 @@
                                  AutomationProperties.Name="Search clipboard history"
                                  TextChanged="HistorySearch_TextChanged"/>
                         <TextBlock x:Name="HistorySearchHint" Text="Search clipboard history"
-                                   Foreground="#6E6E6E" FontSize="11.5" Margin="10,0,24,0"
+                                   Foreground="#5F6A7C" FontSize="11.5" Margin="10,0,24,0"
                                    VerticalAlignment="Center" IsHitTestVisible="False"/>
                     </Grid>
 
@@ -111,7 +111,7 @@
                                         AutomationProperties.AutomationId="SnippetCategoryDelete"/>
                             </StackPanel>
 
-                            <TextBlock x:Name="CategoryStatus" FontSize="10" Foreground="#9CC7E9"
+                            <TextBlock x:Name="CategoryStatus" FontSize="10" Foreground="#1FD8A0"
                                        Margin="1,5,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
 
                             <Border Style="{StaticResource MdDivider}"/>
@@ -144,7 +144,7 @@
                                      AutomationProperties.Name="Search snippets"
                                      TextChanged="SnippetSearch_TextChanged"/>
                             <TextBlock x:Name="SnippetSearchHint" Text="Search snippet titles and content"
-                                       Foreground="#6E6E6E" FontSize="11.5" Margin="10,0,24,0"
+                                       Foreground="#5F6A7C" FontSize="11.5" Margin="10,0,24,0"
                                        VerticalAlignment="Center" IsHitTestVisible="False"/>
                         </Grid>
 
@@ -195,7 +195,7 @@
                                       SelectionChanged="SnippetCategory_SelectionChanged">
                                 <ComboBox.ItemTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Name}" Foreground="#E0E0E0"
+                                        <TextBlock Text="{Binding Name}" Foreground="#D4DAE3"
                                                    FontSize="11.5"/>
                                     </DataTemplate>
                                 </ComboBox.ItemTemplate>
@@ -215,7 +215,7 @@
                                           AutomationProperties.AutomationId="SnippetPinToggle"
                                           AutomationProperties.Name="Pin snippet"/>
 
-                            <TextBlock x:Name="EditorError" FontSize="10.5" Foreground="#FF9A9A"
+                            <TextBlock x:Name="EditorError" FontSize="10.5" Foreground="#FF6B78"
                                        Margin="1,7,0,0" TextWrapping="Wrap"
                                        Visibility="Collapsed"/>
 
@@ -240,7 +240,7 @@
                                         AutomationProperties.AutomationId="SnippetEditorDelete"/>
                             </Grid>
 
-                            <TextBlock x:Name="EditorStatus" FontSize="10.5" Foreground="#9CC7E9"
+                            <TextBlock x:Name="EditorStatus" FontSize="10.5" Foreground="#1FD8A0"
                                        Margin="1,7,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
                         </StackPanel>
                     </ScrollViewer>
@@ -255,7 +255,7 @@
             </Grid>
         </Grid>
 
-        <TextBlock x:Name="StatusText" Grid.Row="2" FontSize="10.5" Foreground="#9CC7E9"
+        <TextBlock x:Name="StatusText" Grid.Row="2" FontSize="10.5" Foreground="#1FD8A0"
                    Margin="1,8,0,0" TextWrapping="Wrap" Visibility="Collapsed"
                    AutomationProperties.AutomationId="ManagerStatus"/>
     </Grid>

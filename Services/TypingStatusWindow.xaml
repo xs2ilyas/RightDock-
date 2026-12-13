@@ -10,7 +10,7 @@
         TextOptions.TextFormattingMode="Display"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
 
-    <Border Margin="10" CornerRadius="12" Background="#F21E1E1E"
+    <Border Margin="10" CornerRadius="12" Background="#F21B212C"
             BorderBrush="#2EFFFFFF" BorderThickness="1">
         <Border.Effect>
             <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.4" Color="#000000"/>
@@ -23,10 +23,10 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <TextBlock x:Name="StatusText" Foreground="#F2F2F2" FontSize="12" FontWeight="SemiBold"
+                <TextBlock x:Name="StatusText" Foreground="#EEF1F6" FontSize="12" FontWeight="SemiBold"
                            TextTrimming="CharacterEllipsis"
                            AutomationProperties.AutomationId="TypingStatusText"/>
-                <TextBlock x:Name="CountText" Grid.Column="1" Foreground="#9C9C9C" FontSize="10.5"
+                <TextBlock x:Name="CountText" Grid.Column="1" Foreground="#8B95A7" FontSize="10.5"
                            Margin="8,0,0,0" VerticalAlignment="Center"
                            AutomationProperties.AutomationId="TypingCountText"/>
             </Grid>
@@ -44,7 +44,7 @@
                             AutomationProperties.Name="Pause typing"
                             AutomationProperties.AutomationId="TypingPauseButton" Click="Pause_Click"/>
                     <Button x:Name="StopButton" Style="{StaticResource MdSecondaryButton}" Content="Stop"
-                            Padding="9,4" FontSize="10.5" Foreground="#FF9A9A"
+                            Padding="9,4" FontSize="10.5" Foreground="#FF6B78"
                             AutomationProperties.Name="Stop typing"
                             AutomationProperties.AutomationId="TypingStopButton" Click="Stop_Click"/>
                 </StackPanel>

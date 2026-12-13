@@ -14,14 +14,29 @@ namespace RightDock
         public static readonly int[] IconSizeOptions = { 20, 26, 30, 34 };
 
         public bool AutoHide { get; set; } = true;
-        public string IconColor { get; set; } = "#A9A9A9";
+        internal const string DefaultIconColor = "#C3CAD6";
+        internal const string LegacyDefaultIconColor = "#A9A9A9";
+
+        public string IconColor { get; set; } = DefaultIconColor;
         public int IconSize { get; set; } = DefaultIconSize;
         public bool NotificationsEnabled { get; set; } = true;
-        public string FocusSound { get; set; } = BellSynth.DefaultFocus;
+        public string FocusSound { get; set; } = Ringtones.DefaultFocus;
         public string ReminderSound { get; set; } = BellSynth.DefaultReminder;
+
+        // Focus timer
+        public static readonly int[] FocusMinuteOptions = { 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 90, 120 };
+        public static readonly int[] BreakMinuteOptions = { 1, 2, 3, 5, 10, 15, 20, 25, 30 };
+
+        public int FocusMinutes { get; set; } = 25;
+        public int BreakMinutes { get; set; } = 5;
+        public bool AutoStartBreak { get; set; } = true;
+        public bool AutoStartFocus { get; set; }
+
+        // Focus window: pinned keeps it above other windows; the anchor is its top-right corner,
+        // shared by the full panel and the compact bar so they open in the same place.
         public bool MiniTimerPinned { get; set; } = true;
-        public double? MiniTimerLeft { get; set; }
-        public double? MiniTimerTop { get; set; }
+        public double? FocusWindowRight { get; set; }
+        public double? FocusWindowTop { get; set; }
 
         public static int NormalizeIconSize(int size)
         {
@@ -42,9 +57,15 @@ namespace RightDock
                 AppSettings settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath));
                 if (settings == null) return new AppSettings();
 
-                if (string.IsNullOrWhiteSpace(settings.IconColor)) settings.IconColor = "#A9A9A9";
+                if (string.IsNullOrWhiteSpace(settings.IconColor)
+                    || string.Equals(settings.IconColor, AppSettings.LegacyDefaultIconColor, StringComparison.OrdinalIgnoreCase))
+                {
+                    settings.IconColor = AppSettings.DefaultIconColor;
+                }
                 settings.IconSize = AppSettings.NormalizeIconSize(settings.IconSize);
-                if (!BellSynth.IsKnown(settings.FocusSound)) settings.FocusSound = BellSynth.DefaultFocus;
+                if (!Ringtones.IsValid(settings.FocusSound)) settings.FocusSound = Ringtones.DefaultFocus;
+                if (Array.IndexOf(AppSettings.FocusMinuteOptions, settings.FocusMinutes) < 0) settings.FocusMinutes = 25;
+                if (Array.IndexOf(AppSettings.BreakMinuteOptions, settings.BreakMinutes) < 0) settings.BreakMinutes = 5;
                 if (!BellSynth.IsKnown(settings.ReminderSound)) settings.ReminderSound = BellSynth.DefaultReminder;
                 return settings;
             }

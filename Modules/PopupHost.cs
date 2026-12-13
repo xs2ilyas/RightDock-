@@ -9,7 +9,7 @@ namespace RightDock.Modules
 {
     internal sealed class PopupHost : IDisposable
     {
-        private static readonly Brush HeaderIconBrush = CreateFrozenBrush(Color.FromRgb(0xD0, 0xD0, 0xD0));
+        private static readonly Brush HeaderIconBrush = Palette.Accent;
 
         private readonly Dictionary<string, ModulePopupWindow> _compact =
             new Dictionary<string, ModulePopupWindow>(StringComparer.OrdinalIgnoreCase);
@@ -20,6 +20,11 @@ namespace RightDock.Modules
         private bool _disposed;
 
         internal event Action<int> OpenCountChanged;
+
+        internal Action<IProductivityModule> ExpandRequested { get; set; }
+
+        /// <summary>Returns the icon the dock shows for a module (the user's choice, if any).</summary>
+        internal Func<IProductivityModule, string> IconResolver { get; set; }
 
         internal int OpenCount => _compact.Count + _expanded.Count;
 
@@ -110,7 +115,17 @@ namespace RightDock.Modules
 
         private ModulePopupWindow CreateWindow(IProductivityModule module, FrameworkElement view, bool expanded)
         {
-            var window = new ModulePopupWindow(module.Name, module.IconKey, HeaderIconBrush, expanded)
+            Action expand = null;
+            if (!expanded && module.HasExpandedView && ExpandRequested != null)
+            {
+                expand = () => ExpandRequested?.Invoke(module);
+            }
+
+            string subtitle = expanded ? module.Description : null;
+            string iconKey = IconResolver?.Invoke(module);
+            if (string.IsNullOrWhiteSpace(iconKey)) iconKey = module.IconKey;
+
+            var window = new ModulePopupWindow(module.Name, subtitle, iconKey, HeaderIconBrush, expanded, expand)
             {
                 Owner = Application.Current?.MainWindow,
             };

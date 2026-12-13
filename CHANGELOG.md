@@ -8,11 +8,71 @@ semantic versioning. Development is organized in phases (see
 ## [Unreleased]
 
 ### Planned
-- Post-1.11 maintenance: drag reordering, per-monitor dock placement, per-module settings
+- Post-2.0 maintenance: drag reordering, per-monitor dock placement, per-module settings
   page, signed installer and scheduled backups.
 
 Earlier releases (1.0.0–1.2.0: dock shell, pins, auto-hide, 181-icon line set, icon
 picker, settings popup) are described in `IMPLEMENTATION_PROGRESS.md`.
+
+---
+
+## [2.0.0] — 2026-12-13 — .NET 10, redesign and a new Focus timer
+
+### Changed
+- **.NET 10 LTS** — the app and tests now target `net10.0-windows`; Microsoft.Data.Sqlite
+  moves to 10.0.16 (which also clears a SQLite native-library advisory). The build has no
+  warnings. Published builds need the free .NET 10 Desktop Runtime, or use
+  `tools\publish.ps1 -SelfContained`.
+- **Visual redesign** — a shared design system in `Modules/ModuleTheme.xaml` (navy
+  surfaces, mint accent, rounded cards, toggles, chips, inputs, slim scrollbars) and
+  `Modules/Palette.cs`. The dock has a brand mark, larger rounded buttons and an accent
+  indicator for every open panel; popups get an icon tile, an **Open full view** button
+  and a draggable header in the full view; Settings, the icon picker, the tray menu,
+  notices and the application icon follow the same style.
+- **Dashboard** — rebuilt around the kept modules: greeting with a day summary, tiles for
+  focus, tasks, reminders, notes and prompts, a 7-day focus chart, today's tasks,
+  upcoming reminders and recent notes.
+- **Tasks, Reminders, Notes** — "Open dashboard" links renamed to "All tasks / All
+  reminders / All notes" (they always opened the module's own full view).
+- **Text inputs** — padding was applied twice, making quick-add boxes oversized and
+  clipping text in fixed-height search boxes; it is now applied once.
+- **Popup header icons** follow each module's customised dock icon.
+- **Icon colour** — the default dock icon colour is now `#C3CAD6`; the old default
+  (`#A9A9A9`) is migrated automatically, including per-module overrides that only held
+  the old default.
+- Default module icons: Prompts → `sparkles`, Quick Tools → `wrench`.
+
+### Added
+- **Focus timer window** (`Modules/Focus/FocusWindow.xaml`) — a full panel with a large
+  progress ring, stop, play/pause and skip, a settings side panel (focus 5–120 min, break
+  1–30 min, ringtone with preview, start break automatically, start focus after break,
+  start with Windows), keep-on-top pin, and a compact bar (phase, countdown, play, pin,
+  close, thin progress line). It opens next to the dock, can be dragged anywhere, and
+  remembers its place. Esc hides it; Space toggles play/pause.
+- **Focus/break cycle** — breaks follow focus automatically (optional), focus can follow a
+  break automatically (optional), Skip jumps to the next phase, Stop resets to focus.
+  Focus sessions shorter than a minute are not recorded.
+- **Ringtones** (`Services/Ringtones.cs`, `Modules/Focus/RingtonePicker.cs`) — Silent, 15
+  synthesized tones (new: Rising Chime, Doorbell, Digital Alarm, Kalimba, Sunrise), the
+  Windows Alarm 1–10 and Ring 1–10 sounds, or your own WAV/MP3/WMA/M4A/AAC file. The end
+  of every focus session **and** break rings three times (each ring capped at 6 s), even
+  while notifications are off; a **Silence** button stops it early. Settings →
+  Notifications uses the same list.
+- `ICustomSurfaceModule` for modules that own their window; `HasExpandedView` on modules.
+- Tests: a **ringtones** section (tone rendering and length, option list, Windows sounds,
+  custom file keys, WAV duration) — 149 checks pass.
+
+### Removed
+- **Habits, Medication, Health & Lifestyle, Calendar, Statistics and Learning** modules
+  and their stores. Their SQLite tables are left untouched, so existing data is kept and
+  backups still include it.
+- The old focus mini timer pill and compact focus popup (replaced by the Focus window).
+
+### Verified
+- Live run on Windows 11 (2560×1600 @125 %): dock, every kept module's compact view,
+  Dashboard/Focus/Tasks full views, Settings pages, notices. A 5-minute focus + 1-minute
+  break run rang three times at each phase end, auto-started the break and returned to a
+  ready focus timer.
 
 ---
 

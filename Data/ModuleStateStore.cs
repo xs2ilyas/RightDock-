@@ -57,7 +57,7 @@ namespace RightDock.Data
                         SortOrder = Convert.ToInt32(row["SortOrder"], CultureInfo.InvariantCulture),
                         ConfigJson = row["ConfigJson"] as string ?? "{}",
                         IconKey = row["IconKey"] as string,
-                        IconColor = row["IconColor"] as string,
+                        IconColor = MigrateColor(row["IconColor"] as string),
                         IconSize = Convert.ToInt32(row["IconSize"], CultureInfo.InvariantCulture),
                     };
                 }
@@ -68,6 +68,17 @@ namespace RightDock.Data
             }
 
             return states;
+        }
+
+        /// <summary>
+        /// An override equal to the old default icon gray came from the previous theme, not
+        /// from a deliberate choice, so such modules follow the dock color again.
+        /// </summary>
+        private static string MigrateColor(string color)
+        {
+            return string.Equals(color, AppSettings.LegacyDefaultIconColor, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : color;
         }
 
         internal void Save(ModuleState state)

@@ -12,7 +12,7 @@ namespace RightDock
 {
     public partial class IconPickerWindow : Window
     {
-        private static readonly Brush SelectedCellBrush = CreateFrozenBrush(Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF));
+        private static readonly Brush SelectedCellBrush = CreateFrozenBrush(Color.FromArgb(0x24, 0x1F, 0xD8, 0xA0));
 
         private readonly string _currentKey;
         private readonly string _appName;
@@ -90,7 +90,7 @@ namespace RightDock
                 SectionsHost.Children.Add(new TextBlock
                 {
                     Text = "No icons match \"" + filter + "\"",
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x8C, 0x8C, 0x8C)),
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x7D, 0x87, 0x98)),
                     FontSize = 12,
                     Margin = new Thickness(4, 16, 0, 0),
                 });
@@ -102,7 +102,7 @@ namespace RightDock
             SectionsHost.Children.Add(new TextBlock
             {
                 Text = title.ToUpperInvariant(),
-                Foreground = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A)),
+                Foreground = new SolidColorBrush(Color.FromRgb(0x7D, 0x87, 0x98)),
                 FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold,
                 Margin = new Thickness(4, 12, 0, 4),
@@ -129,7 +129,7 @@ namespace RightDock
             row.Children.Add(new TextBlock
             {
                 Text = "Use " + _appName + "'s own icon",
-                Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xE8, 0xE8)),
+                Foreground = new SolidColorBrush(Color.FromRgb(0xEE, 0xF1, 0xF6)),
                 FontSize = 12.5,
                 VerticalAlignment = VerticalAlignment.Center,
             });
@@ -156,7 +156,7 @@ namespace RightDock
                 Content = glyph ?? (object)new TextBlock
                 {
                     Text = "?",
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0x9A)),
+                    Foreground = new SolidColorBrush(Color.FromRgb(0xB4, 0xBD, 0xCB)),
                     FontSize = 14,
                 },
                 Background = item.Key == _currentKey ? SelectedCellBrush : Brushes.Transparent,

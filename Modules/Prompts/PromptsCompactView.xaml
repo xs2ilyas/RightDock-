@@ -18,7 +18,7 @@
 
             <TextBlock x:Name="CountText" Style="{StaticResource MdCaption}" Margin="1,0,0,6"/>
 
-            <TextBlock x:Name="StatusText" FontSize="10.5" Foreground="#9CC7E9" Margin="1,0,0,6"
+            <TextBlock x:Name="StatusText" FontSize="10.5" Foreground="#1FD8A0" Margin="1,0,0,6"
                        TextWrapping="Wrap" Visibility="Collapsed"
                        AutomationProperties.AutomationId="PromptStatus"/>
 
@@ -57,7 +57,7 @@
                      AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
                      VerticalScrollBarVisibility="Auto"/>
 
-            <TextBlock x:Name="ErrorText" Foreground="#FF9A9A" FontSize="10.5" Margin="1,7,0,0"
+            <TextBlock x:Name="ErrorText" Foreground="#FF6B78" FontSize="10.5" Margin="1,7,0,0"
                        TextWrapping="Wrap" Visibility="Collapsed"/>
 
             <Grid Margin="0,10,0,0">
@@ -81,7 +81,7 @@
                         AutomationProperties.Name="Delete prompt"/>
             </Grid>
 
-            <TextBlock x:Name="EditorStatus" FontSize="10.5" Foreground="#9CC7E9" Margin="1,8,0,0"
+            <TextBlock x:Name="EditorStatus" FontSize="10.5" Foreground="#1FD8A0" Margin="1,8,0,0"
                        TextWrapping="Wrap" Visibility="Collapsed"
                        AutomationProperties.AutomationId="PromptEditorStatus"/>
         </StackPanel>

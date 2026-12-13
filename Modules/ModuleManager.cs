@@ -81,12 +81,29 @@ namespace RightDock.Modules
                 _store.Save(entry.State);
             };
             _popups = new PopupHost();
-            _popups.OpenCountChanged += count => PopupCountChanged?.Invoke(count);
+            _popups.ExpandRequested = module =>
+            {
+                ModuleEntry entry = Find(module?.Id);
+                if (entry != null) OpenExpanded(entry);
+            };
+            _popups.IconResolver = module =>
+            {
+                string custom = Find(module?.Id)?.State.IconKey;
+                return string.IsNullOrWhiteSpace(custom) ? module?.IconKey : custom;
+            };
+            _popups.OpenCountChanged += count =>
+            {
+                PopupCountChanged?.Invoke(count);
+                PanelsChanged?.Invoke();
+            };
         }
 
         internal event Action DockItemsChanged;
 
         internal event Action<int> PopupCountChanged;
+
+        /// <summary>Raised when any module panel (popup or custom window) opens or closes.</summary>
+        internal event Action PanelsChanged;
 
         internal IReadOnlyList<ModuleEntry> Entries => _entries;
 
@@ -110,6 +127,11 @@ namespace RightDock.Modules
             }
 
             _entries.Add(new ModuleEntry(module, state));
+            if (module is ICustomSurfaceModule surface)
+            {
+                surface.SurfaceChanged += () => PanelsChanged?.Invoke();
+            }
+
             Log.Info("Registered module: " + module.Id);
         }
 
@@ -147,6 +169,13 @@ namespace RightDock.Modules
                 string.Equals(entry.Module.Id, moduleId, StringComparison.OrdinalIgnoreCase));
         }
 
+        internal bool IsPanelOpen(ModuleEntry entry)
+        {
+            if (entry == null) return false;
+            if (_popups.IsOpen(entry.Module.Id)) return true;
+            return entry.Module is ICustomSurfaceModule surface && surface.IsSurfaceOpen;
+        }
+
         internal void SetEnabled(string moduleId, bool enabled)
         {
             ModuleEntry entry = Find(moduleId);
@@ -162,6 +191,7 @@ namespace RightDock.Modules
             else
             {
                 _popups.Close(moduleId);
+                (entry.Module as ICustomSurfaceModule)?.CloseSurface();
                 Deactivate(entry);
             }
 
@@ -217,6 +247,20 @@ namespace RightDock.Modules
 
             EnsureInitialized(entry);
 
+            if (entry.Module is ICustomSurfaceModule surface)
+            {
+                try
+                {
+                    surface.ToggleSurface(anchor);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Could not open the window for " + entry.Module.Id + ".", ex);
+                }
+
+                return;
+            }
+
             try
             {
                 FrameworkElement view = entry.Module.CreateCompactView();
@@ -250,6 +294,15 @@ namespace RightDock.Modules
         internal void ClosePopups()
         {
             _popups.CloseAll();
+        }
+
+        internal void CloseAllPanels()
+        {
+            _popups.CloseAll();
+            foreach (ModuleEntry entry in _entries)
+            {
+                if (entry.Initialized) (entry.Module as ICustomSurfaceModule)?.CloseSurface();
+            }
         }
 
         public void Dispose()

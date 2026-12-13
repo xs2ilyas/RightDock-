@@ -12,14 +12,6 @@ namespace RightDock.Modules.Focus
 {
     public partial class FocusExpandedView : UserControl
     {
-        private static readonly Brush RowTitleBrush = ModuleUtil.Brush("#EDEDED");
-        private static readonly Brush RowMetaBrush = ModuleUtil.Brush("#8C8C8C");
-        private static readonly Brush CompletedBrush = ModuleUtil.Brush("#9CC7E9");
-        private static readonly Brush PartialBrush = ModuleUtil.Brush("#C9A36B");
-        private static readonly Brush DividerBrush = ModuleUtil.Brush("#1AFFFFFF");
-        private static readonly Brush BarBrush = ModuleUtil.Brush("#9CC7E9");
-        private static readonly Brush BarEmptyBrush = ModuleUtil.Brush("#26FFFFFF");
-
         private readonly FocusModule _module;
         private bool _syncing;
         private string _taskKey;
@@ -51,26 +43,32 @@ namespace RightDock.Modules.Focus
             _syncing = true;
             try
             {
+                bool isBreak = _module.Phase == FocusPhase.Break;
+                PhaseText.Text = isBreak ? "BREAK" : "FOCUS";
+                StateText.Text = _module.IsRunning ? (isBreak ? "On a break" : "Focusing")
+                    : _module.IsPaused ? "Paused" : "Ready";
+
                 ClockText.Text = ModuleUtil.FormatClock(_module.RemainingSeconds);
-                PhaseText.Text = _module.IsRunning ? "FOCUSING" : _module.IsPaused ? "PAUSED" : "READY";
+                Ring.RingBrush = isBreak ? Palette.Info : Palette.Accent;
+                Ring.Value = _module.RemainingFraction;
+
+                PlanText.Text = _module.FocusMinutes + " min focus · " + _module.BreakMinutes + " min break";
                 TaskText.Text = string.IsNullOrWhiteSpace(_module.TaskTitle)
                     ? "No task linked"
-                    : "Working on: " + _module.TaskTitle;
+                    : "Working on " + _module.TaskTitle;
 
-                Progress.Value = _module.Progress;
+                PrimaryButton.Content = _module.IsRunning ? "Pause"
+                    : _module.IsPaused ? "Resume"
+                    : isBreak ? "Start break" : "Start focus";
 
-                PrimaryButton.Content = _module.IsRunning ? "Pause" : _module.IsPaused ? "Resume" : "Start focus";
-                ResetButton.IsEnabled = _module.IsActive;
+                int sessions = _module.Stats.TodaySessions;
+                TodayValue.Text = ModuleUtil.FormatMinutes(_module.Stats.TodaySeconds);
+                TodayMeta.Text = sessions + (sessions == 1 ? " session" : " sessions");
 
-                bool idle = !_module.IsActive;
-                Preset15.IsChecked = _module.PresetMinutes == 15;
-                Preset25.IsChecked = _module.PresetMinutes == 25;
-                Preset45.IsChecked = _module.PresetMinutes == 45;
-                Preset60.IsChecked = _module.PresetMinutes == 60;
-                Preset15.IsEnabled = idle;
-                Preset25.IsEnabled = idle;
-                Preset45.IsEnabled = idle;
-                Preset60.IsEnabled = idle;
+                int[] week = _module.Stats.DailySecondsOldestFirst;
+                int weekTotal = week.Sum();
+                WeekValue.Text = ModuleUtil.FormatMinutes(weekTotal);
+                WeekMeta.Text = "Avg " + ModuleUtil.FormatMinutes(weekTotal / 7) + " a day";
 
                 string taskKey = (_module.IsActive ? "1" : "0") + "|" + (_module.SelectedTaskId ?? string.Empty);
                 if (taskKey != _taskKey)
@@ -79,7 +77,7 @@ namespace RightDock.Modules.Focus
                     BuildTasks();
                 }
 
-                string statsKey = string.Join(",", _module.Stats.DailySecondsOldestFirst);
+                string statsKey = string.Join(",", week);
                 if (statsKey != _statsKey)
                 {
                     _statsKey = statsKey;
@@ -106,10 +104,10 @@ namespace RightDock.Modules.Focus
             TaskPanel.Children.Clear();
 
             List<TaskItem> tasks = _module.GetActiveTasks();
-            bool locked = _module.IsActive;
+            bool locked = _module.IsActive && _module.Phase == FocusPhase.Focus;
 
             TaskHint.Text = locked
-                ? "The linked task is locked while the timer is running."
+                ? "The linked task is locked while a focus session runs."
                 : tasks.Count == 0
                     ? "No open tasks yet. Add tasks in the Tasks module."
                     : "Pick a task to record it with the session.";
@@ -151,28 +149,37 @@ namespace RightDock.Modules.Focus
             int max = values.Length == 0 ? 0 : values.Max();
             int total = values.Sum();
 
-            WeekTotal.Text = total > 0 ? ModuleUtil.FormatMinutes(total) + " total" : "No time yet";
+            WeekTotal.Text = total > 0 ? ModuleUtil.FormatMinutes(total) + " total" : "No focus time yet";
 
             for (int i = 0; i < values.Length; i++)
             {
                 int value = values[i];
-                double height = max <= 0 ? 3 : Math.Max(3, 52.0 * value / max);
+                bool today = i == values.Length - 1;
+                double height = max <= 0 ? 4 : Math.Max(4, 86.0 * value / max);
 
-                var barHost = new Grid { Height = 60, VerticalAlignment = VerticalAlignment.Bottom };
+                var barHost = new Grid { Height = 104, VerticalAlignment = VerticalAlignment.Bottom };
+                barHost.Children.Add(new Border
+                {
+                    Height = 90,
+                    Width = 26,
+                    CornerRadius = new CornerRadius(7),
+                    Background = Palette.Track,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                });
                 barHost.Children.Add(new Border
                 {
                     Height = height,
-                    CornerRadius = new CornerRadius(3, 3, 0, 0),
-                    Background = value > 0 ? BarBrush : BarEmptyBrush,
+                    Width = 26,
+                    CornerRadius = new CornerRadius(7),
+                    Background = value > 0 ? (today ? Palette.Accent : Palette.AccentSoftStrong) : Brushes.Transparent,
                     VerticalAlignment = VerticalAlignment.Bottom,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
                     ToolTip = value > 0 ? ModuleUtil.FormatMinutes(value) : "No focus",
                 });
                 barHost.Children.Add(new TextBlock
                 {
                     Text = value > 0 ? (value / 60) + "m" : string.Empty,
                     FontSize = 9.5,
-                    Foreground = RowMetaBrush,
+                    Foreground = Palette.TextMuted,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Top,
                 });
@@ -182,10 +189,11 @@ namespace RightDock.Modules.Focus
                 column.Children.Add(new TextBlock
                 {
                     Text = ModuleUtil.FormatDay(DateTime.Today.AddDays(i - 6)),
-                    FontSize = 10,
-                    Foreground = RowMetaBrush,
+                    FontSize = 10.5,
+                    FontWeight = today ? FontWeights.SemiBold : FontWeights.Normal,
+                    Foreground = today ? Palette.Text : Palette.TextMuted,
                     HorizontalAlignment = HorizontalAlignment.Center,
-                    Margin = new Thickness(0, 5, 0, 0),
+                    Margin = new Thickness(0, 7, 0, 0),
                 });
 
                 StatsGrid.Children.Add(column);
@@ -200,17 +208,38 @@ namespace RightDock.Modules.Focus
             EmptyHistory.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             HistorySummary.Text = items.Count == 0 ? string.Empty : items.Count + " shown";
 
-            foreach (FocusSessionItem session in items)
+            for (int index = 0; index < items.Count; index++)
             {
+                FocusSessionItem session = items[index];
+
                 var grid = new Grid();
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-                var text = new StackPanel();
+                var dot = new Border
+                {
+                    Width = 30,
+                    Height = 30,
+                    CornerRadius = new CornerRadius(9),
+                    Background = session.IsCompleted ? Palette.AccentSoft : Palette.WarningSoft,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Child = new TextBlock
+                    {
+                        Text = session.IsCompleted ? "" : "",
+                        FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+                        FontSize = 12,
+                        Foreground = session.IsCompleted ? Palette.Accent : Palette.Warning,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    },
+                };
+
+                var text = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
                 text.Children.Add(new TextBlock
                 {
                     Text = string.IsNullOrWhiteSpace(session.TaskTitle) ? "Focus session" : session.TaskTitle,
-                    Foreground = RowTitleBrush,
+                    Foreground = Palette.Text,
                     FontSize = 12.5,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                 });
@@ -219,29 +248,37 @@ namespace RightDock.Modules.Focus
                     Text = ModuleUtil.FormatHistoryTime(session.StartedUtc) + "  ·  "
                         + ModuleUtil.FormatMinutes(session.ActualSeconds) + " of "
                         + ModuleUtil.FormatMinutes(session.PlannedSeconds),
-                    Foreground = RowMetaBrush,
+                    Foreground = Palette.TextMuted,
                     FontSize = 10.5,
                     Margin = new Thickness(0, 2, 0, 0),
                 });
+                Grid.SetColumn(text, 1);
 
-                var status = new TextBlock
+                var status = new Border
                 {
-                    Text = session.IsCompleted ? "Completed" : "Ended early",
-                    Foreground = session.IsCompleted ? CompletedBrush : PartialBrush,
-                    FontSize = 10.5,
+                    Background = session.IsCompleted ? Palette.AccentSoft : Palette.WarningSoft,
+                    CornerRadius = new CornerRadius(9),
+                    Padding = new Thickness(9, 3, 9, 3),
                     VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(12, 0, 0, 0),
+                    Child = new TextBlock
+                    {
+                        Text = session.IsCompleted ? "Completed" : "Ended early",
+                        Foreground = session.IsCompleted ? Palette.Accent : Palette.Warning,
+                        FontSize = 10.5,
+                        FontWeight = FontWeights.SemiBold,
+                    },
                 };
-                Grid.SetColumn(status, 1);
+                Grid.SetColumn(status, 2);
 
+                grid.Children.Add(dot);
                 grid.Children.Add(text);
                 grid.Children.Add(status);
 
                 HistoryPanel.Children.Add(new Border
                 {
-                    BorderBrush = DividerBrush,
-                    BorderThickness = new Thickness(0, 0, 0, 1),
-                    Padding = new Thickness(1, 8, 1, 8),
+                    BorderBrush = Palette.Divider,
+                    BorderThickness = new Thickness(0, 0, 0, index == items.Count - 1 ? 0 : 1),
+                    Padding = new Thickness(0, 10, 0, 10),
                     Child = grid,
                 });
             }
@@ -250,26 +287,12 @@ namespace RightDock.Modules.Focus
         private void Primary_Click(object sender, RoutedEventArgs e)
         {
             if (_syncing) return;
-
-            if (_module.IsRunning) _module.Pause();
-            else if (_module.IsPaused) _module.Resume();
-            else _module.Start();
+            _module.Toggle();
         }
 
-        private void Reset_Click(object sender, RoutedEventArgs e)
+        private void OpenTimer_Click(object sender, RoutedEventArgs e)
         {
-            if (_syncing) return;
-            _module.Reset();
-        }
-
-        private void Preset_Click(object sender, RoutedEventArgs e)
-        {
-            if (_syncing) return;
-            if (sender is FrameworkElement element && element.Tag is string tag
-                && int.TryParse(tag, out int minutes))
-            {
-                _module.SetPreset(minutes);
-            }
+            _module.ShowWindow();
         }
     }
 }

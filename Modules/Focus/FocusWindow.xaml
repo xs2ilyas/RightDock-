@@ -1,0 +1,463 @@
+<Window x:Class="RightDock.Modules.Focus.FocusWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:focus="clr-namespace:RightDock.Modules.Focus"
+        Title="Focus"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" SizeToContent="WidthAndHeight"
+        WindowStartupLocation="Manual" Topmost="True"
+        FontFamily="{StaticResource Rd.Font}"
+        Foreground="{StaticResource Rd.Text}"
+        TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        AutomationProperties.AutomationId="FocusWindow">
+
+    <Window.Resources>
+        <!-- Round 50 px control (stop, skip, compact play) -->
+        <Style x:Key="CircleButton" TargetType="Button">
+            <Setter Property="Width" Value="50"/>
+            <Setter Property="Height" Value="50"/>
+            <Setter Property="Background" Value="{StaticResource Rd.Control}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Rd.BorderStrong}"/>
+            <Setter Property="Foreground" Value="{StaticResource Rd.Text}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Ellipse x:Name="Bg" Fill="{TemplateBinding Background}"
+                                     Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Fill" Value="{StaticResource Rd.ControlHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Fill" Value="{StaticResource Rd.Control}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Big accent pill (play / pause) -->
+        <Style x:Key="PillButton" TargetType="Button">
+            <Setter Property="Width" Value="132"/>
+            <Setter Property="Height" Value="50"/>
+            <Setter Property="Background" Value="{StaticResource Rd.Accent}"/>
+            <Setter Property="Foreground" Value="{StaticResource Rd.OnAccent}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="25">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.75"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Small square header button, optionally "lit" (Tag = on) -->
+        <Style x:Key="HeaderButton" TargetType="Button">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource Rd.TextSecondary}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="9">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource Rd.Hover}"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="on">
+                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource Rd.AccentSoft}"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="#661FD8A0"/>
+                                <Setter Property="Foreground" Value="{StaticResource Rd.Accent}"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="outline">
+                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource Rd.Control}"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource Rd.BorderStrong}"/>
+                                <Setter Property="Foreground" Value="{StaticResource Rd.Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Glyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Rd.Icons}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="SettingLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{StaticResource Rd.Text}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="PanelShell" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Rd.Window}"/>
+            <Setter Property="BorderBrush" Value="#2A3340"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="24" ShadowDepth="5" Opacity="0.5" Color="#000000"/>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="Root" Margin="14">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ============ Settings side panel ============ -->
+        <Border x:Name="SettingsPanel" Grid.Column="0" Style="{StaticResource PanelShell}"
+                Width="318" Margin="0,0,10,0" VerticalAlignment="Top" CornerRadius="16"
+                Visibility="Collapsed" AutomationProperties.AutomationId="FocusSettingsPanel">
+            <StackPanel Margin="20,16,16,20">
+                <Grid>
+                    <TextBlock Text="Settings" FontFamily="{StaticResource Rd.FontDisplay}" FontSize="17"
+                               FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Button Style="{StaticResource HeaderButton}" HorizontalAlignment="Right"
+                            Click="CloseSettings_Click" ToolTip="Close settings"
+                            AutomationProperties.Name="Close settings">
+                        <TextBlock Text="&#xE711;" Style="{StaticResource Glyph}" FontSize="12"/>
+                    </Button>
+                </Grid>
+
+                <Grid Margin="0,18,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="30"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ContentControl x:Name="FocusTimeIcon" Width="18" Height="18" HorizontalAlignment="Left"/>
+                    <TextBlock Grid.Column="1" Text="Focus time" Style="{StaticResource SettingLabel}"/>
+                    <ComboBox x:Name="FocusCombo" Grid.Column="2" Style="{StaticResource MdCombo}" Width="128"
+                              Height="36" AutomationProperties.Name="Focus time"
+                              SelectionChanged="FocusCombo_SelectionChanged"/>
+                </Grid>
+
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="30"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ContentControl x:Name="BreakTimeIcon" Width="18" Height="18" HorizontalAlignment="Left"/>
+                    <TextBlock Grid.Column="1" Text="Break time" Style="{StaticResource SettingLabel}"/>
+                    <ComboBox x:Name="BreakCombo" Grid.Column="2" Style="{StaticResource MdCombo}" Width="128"
+                              Height="36" AutomationProperties.Name="Break time"
+                              SelectionChanged="BreakCombo_SelectionChanged"/>
+                </Grid>
+
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="30"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ContentControl x:Name="RingtoneIcon" Width="18" Height="18" HorizontalAlignment="Left"/>
+                    <TextBlock Grid.Column="1" Text="Ringtone" Style="{StaticResource SettingLabel}"/>
+                    <ComboBox x:Name="RingtoneCombo" Grid.Column="2" Style="{StaticResource MdCombo}" Width="128"
+                              Height="36" AutomationProperties.Name="Ringtone"
+                              SelectionChanged="RingtoneCombo_SelectionChanged"/>
+                    <Button x:Name="PreviewButton" Grid.Column="3" Style="{StaticResource HeaderButton}" Tag="outline"
+                            Width="36" Height="36" Margin="6,0,0,0" Click="Preview_Click"
+                            ToolTip="Play the ringtone" AutomationProperties.Name="Play ringtone">
+                        <Path Data="M0,0 L9,5.5 L0,11 Z" Fill="{StaticResource Rd.Accent}" Margin="2,0,0,0"
+                              StrokeLineJoin="Round" Stroke="{StaticResource Rd.Accent}" StrokeThickness="1.4"/>
+                    </Button>
+                </Grid>
+                <TextBlock Text="Rings three times when a focus session or break ends."
+                           Style="{StaticResource MdCaption}" Margin="30,7,0,0"/>
+
+                <Border Height="1" Background="{StaticResource Rd.Divider}" Margin="0,16,0,14"/>
+
+                <Grid Margin="0,0,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <ToggleButton x:Name="AutoBreakToggle" Style="{StaticResource MdToggleSwitch}"
+                                  AutomationProperties.Name="Start break automatically"
+                                  Click="AutoBreak_Click"/>
+                    <TextBlock Grid.Column="1" Text="Start break automatically" Margin="12,0,0,0"
+                               Style="{StaticResource SettingLabel}"/>
+                </Grid>
+
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <ToggleButton x:Name="AutoFocusToggle" Style="{StaticResource MdToggleSwitch}"
+                                  AutomationProperties.Name="Start focus after break"
+                                  Click="AutoFocus_Click"/>
+                    <TextBlock Grid.Column="1" Text="Start focus after break" Margin="12,0,0,0"
+                               Style="{StaticResource SettingLabel}"/>
+                </Grid>
+
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <ToggleButton x:Name="StartupToggle" Style="{StaticResource MdToggleSwitch}"
+                                  AutomationProperties.Name="Start with Windows"
+                                  Click="Startup_Click"/>
+                    <TextBlock Grid.Column="1" Text="Start with Windows" Margin="12,0,0,0"
+                               Style="{StaticResource SettingLabel}"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ============ Full timer panel ============ -->
+        <Border x:Name="FullPanel" Grid.Column="1" Style="{StaticResource PanelShell}" Width="346"
+                CornerRadius="18" VerticalAlignment="Top"
+                MouseLeftButtonDown="Panel_MouseLeftButtonDown">
+            <Grid Margin="16,14,14,18">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Header -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Width="30" Height="30" CornerRadius="15" VerticalAlignment="Center">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Offset="0" Color="#2BE3AE"/>
+                                <GradientStop Offset="1" Color="#14B386"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <TextBlock Text="&#xE916;" FontFamily="{StaticResource Rd.Icons}" FontSize="14"
+                                   Foreground="{StaticResource Rd.OnAccent}" FontWeight="Bold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+
+                    <TextBlock Grid.Column="1" Text="Focus" FontFamily="{StaticResource Rd.FontDisplay}"
+                               FontSize="16" FontWeight="SemiBold" Margin="11,0,0,1" VerticalAlignment="Center"/>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="SettingsButton" Style="{StaticResource HeaderButton}" Tag="outline"
+                                Click="Settings_Click" ToolTip="Timer settings"
+                                AutomationProperties.Name="Timer settings">
+                            <TextBlock Text="&#xE713;" Style="{StaticResource Glyph}" FontSize="15"/>
+                        </Button>
+                        <Button x:Name="PinButton" Style="{StaticResource HeaderButton}" Tag="outline"
+                                Margin="6,0,0,0" Click="Pin_Click"
+                                AutomationProperties.Name="Keep on top">
+                            <TextBlock x:Name="PinGlyph" Text="&#xE718;" Style="{StaticResource Glyph}" FontSize="14"/>
+                        </Button>
+                        <Button Style="{StaticResource HeaderButton}" Margin="6,0,0,0" Click="Minimize_Click"
+                                ToolTip="Compact mode" AutomationProperties.Name="Compact mode">
+                            <TextBlock Text="&#xE921;" Style="{StaticResource Glyph}" FontSize="12"/>
+                        </Button>
+                        <Button Style="{StaticResource HeaderButton}" Margin="2,0,0,0" Click="Close_Click"
+                                ToolTip="Close" AutomationProperties.Name="Close timer">
+                            <TextBlock Text="&#xE711;" Style="{StaticResource Glyph}" FontSize="12"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Ring -->
+                <Grid Grid.Row="1" Width="226" Height="226" Margin="0,18,0,0" HorizontalAlignment="Center">
+                    <focus:ProgressRing x:Name="Ring" Thickness="13" Value="1"
+                                        TrackBrush="#222A36" RingBrush="{StaticResource Rd.Accent}"/>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <TextBlock x:Name="PhaseText" Text="Focus" FontSize="13.5" HorizontalAlignment="Center"
+                                   Foreground="{StaticResource Rd.TextSecondary}"
+                                   AutomationProperties.AutomationId="FocusPhase"/>
+                        <TextBlock x:Name="TimeText" Text="25:00" FontFamily="{StaticResource Rd.FontDisplay}"
+                                   FontSize="46" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,-2,0,0"
+                                   Typography.NumeralAlignment="Tabular"
+                                   AutomationProperties.AutomationId="FocusTime"/>
+                        <Grid HorizontalAlignment="Center" Height="22" Margin="0,-1,0,0">
+                            <TextBlock x:Name="OfText" Text="of 25:00" FontSize="12.5" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" Foreground="{StaticResource Rd.TextMuted}"/>
+                            <Button x:Name="SilenceButton" Style="{StaticResource MdGhostButton}"
+                                    Visibility="Collapsed" Click="Silence_Click" HorizontalAlignment="Center"
+                                    AutomationProperties.Name="Silence ringtone">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE7ED;" FontFamily="{StaticResource Rd.Icons}" FontSize="12"
+                                               VerticalAlignment="Center" Margin="0,1,6,0"/>
+                                    <TextBlock Text="Silence" FontSize="12.5"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Controls -->
+                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+                    <Button x:Name="StopButton" Style="{StaticResource CircleButton}" Click="Stop_Click"
+                            ToolTip="Stop and reset" AutomationProperties.Name="Stop timer">
+                        <Border Width="13" Height="13" CornerRadius="2.5" Background="{StaticResource Rd.Text}"/>
+                    </Button>
+                    <Button x:Name="PlayButton" Style="{StaticResource PillButton}" Margin="16,0,16,0"
+                            Click="Play_Click" AutomationProperties.Name="Start timer"
+                            AutomationProperties.AutomationId="FocusPlayButton">
+                        <Grid>
+                            <Path x:Name="PlayIcon" Data="M0,0 L13,7.5 L0,15 Z" Fill="{StaticResource Rd.OnAccent}"
+                                  Stroke="{StaticResource Rd.OnAccent}" StrokeThickness="2" StrokeLineJoin="Round"
+                                  Margin="3,0,0,0"/>
+                            <StackPanel x:Name="PauseIcon" Orientation="Horizontal" Visibility="Collapsed">
+                                <Border Width="5" Height="16" CornerRadius="1.5" Background="{StaticResource Rd.OnAccent}"/>
+                                <Border Width="5" Height="16" CornerRadius="1.5" Background="{StaticResource Rd.OnAccent}"
+                                        Margin="5,0,0,0"/>
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                    <Button x:Name="SkipButton" Style="{StaticResource CircleButton}" Click="Skip_Click"
+                            AutomationProperties.Name="Skip to next phase">
+                        <Path Data="M0,0 L10,6.5 L0,13 Z M12,0 L14.5,0 L14.5,13 L12,13 Z"
+                              Fill="{StaticResource Rd.Text}" Stroke="{StaticResource Rd.Text}"
+                              StrokeThickness="1" StrokeLineJoin="Round" Margin="2,0,0,0"/>
+                    </Button>
+                </StackPanel>
+
+                <!-- Footer -->
+                <Border Grid.Row="3" Margin="0,20,0,0" Padding="12,9" CornerRadius="11"
+                        Background="{StaticResource Rd.Card}" BorderBrush="{StaticResource Rd.Border}"
+                        BorderThickness="1">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="TodayText" Text="Today · 0 min" FontSize="12"
+                                       Foreground="{StaticResource Rd.Text}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="NextText" FontSize="10.5" Margin="0,2,0,0"
+                                       Foreground="{StaticResource Rd.TextMuted}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Style="{StaticResource MdGhostButton}" VerticalAlignment="Center"
+                                Click="History_Click" Margin="8,0,0,0" AutomationProperties.Name="Open focus history">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="History" FontSize="11.5"/>
+                                <TextBlock Text="&#xE76C;" FontFamily="{StaticResource Rd.Icons}" FontSize="9"
+                                           VerticalAlignment="Center" Margin="5,1,0,0"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- ============ Compact bar ============ -->
+        <Border x:Name="CompactPanel" Grid.Column="1" Style="{StaticResource PanelShell}" Width="304" Height="68"
+                CornerRadius="17" VerticalAlignment="Top" Visibility="Collapsed" ClipToBounds="False"
+                MouseLeftButtonDown="Panel_MouseLeftButtonDown"
+                AutomationProperties.AutomationId="FocusCompactBar">
+            <Grid>
+                <Grid Margin="12,0,10,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Button Style="{StaticResource HeaderButton}" Width="38" Height="38" Click="Expand_Click"
+                            ToolTip="Expand" AutomationProperties.Name="Expand timer" VerticalAlignment="Center">
+                        <Border Width="34" Height="34" CornerRadius="17">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Offset="0" Color="#2BE3AE"/>
+                                    <GradientStop Offset="1" Color="#14B386"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <TextBlock Text="&#xE916;" FontFamily="{StaticResource Rd.Icons}" FontSize="15"
+                                       Foreground="{StaticResource Rd.OnAccent}" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </Button>
+
+                    <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="CompactPhaseText" Text="Focus" FontSize="11.5"
+                                   Foreground="{StaticResource Rd.TextSecondary}"/>
+                        <TextBlock x:Name="CompactTimeText" Text="25:00" FontFamily="{StaticResource Rd.FontDisplay}"
+                                   FontSize="23" FontWeight="Bold" Margin="0,-3,0,0"
+                                   Typography.NumeralAlignment="Tabular"
+                                   AutomationProperties.AutomationId="FocusCompactTime"/>
+                    </StackPanel>
+
+                    <Button x:Name="CompactPlayButton" Grid.Column="2" Style="{StaticResource CircleButton}"
+                            Width="42" Height="42" Click="Play_Click" VerticalAlignment="Center"
+                            AutomationProperties.Name="Start timer">
+                        <Grid>
+                            <Path x:Name="CompactPlayIcon" Data="M0,0 L10,6 L0,12 Z" Fill="{StaticResource Rd.Text}"
+                                  Stroke="{StaticResource Rd.Text}" StrokeThickness="1.6" StrokeLineJoin="Round"
+                                  Margin="3,0,0,0"/>
+                            <StackPanel x:Name="CompactPauseIcon" Orientation="Horizontal" Visibility="Collapsed">
+                                <Border Width="4" Height="13" CornerRadius="1.2" Background="{StaticResource Rd.Text}"/>
+                                <Border Width="4" Height="13" CornerRadius="1.2" Background="{StaticResource Rd.Text}"
+                                        Margin="4,0,0,0"/>
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+
+                    <Button x:Name="CompactPinButton" Grid.Column="3" Style="{StaticResource HeaderButton}" Tag="outline"
+                            Margin="10,0,0,0" Click="Pin_Click" VerticalAlignment="Center"
+                            AutomationProperties.Name="Keep on top">
+                        <TextBlock x:Name="CompactPinGlyph" Text="&#xE718;" Style="{StaticResource Glyph}" FontSize="14"/>
+                    </Button>
+
+                    <Button Grid.Column="4" Style="{StaticResource HeaderButton}" Width="28" Margin="4,0,0,0"
+                            Click="Close_Click" ToolTip="Close" VerticalAlignment="Center"
+                            AutomationProperties.Name="Close timer">
+                        <TextBlock Text="&#xE711;" Style="{StaticResource Glyph}" FontSize="11.5"/>
+                    </Button>
+                </Grid>
+
+                <!-- thin progress line along the bottom edge -->
+                <Grid VerticalAlignment="Bottom" Height="2" Margin="18,0,18,5">
+                    <Border Background="#222A36" CornerRadius="1"/>
+                    <Border x:Name="CompactProgress" Background="{StaticResource Rd.Accent}" CornerRadius="1"
+                            HorizontalAlignment="Left" Width="0"/>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

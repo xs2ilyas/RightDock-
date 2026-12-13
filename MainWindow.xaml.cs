@@ -20,7 +20,7 @@ namespace RightDock
 {
     public partial class MainWindow : Window
     {
-        private static readonly Color DefaultIconColor = Color.FromRgb(0xA9, 0xA9, 0xA9);
+        private static readonly Color DefaultIconColor = Color.FromRgb(0xC3, 0xCA, 0xD6);
         private static readonly Brush FallbackTextBrush = CreateFrozenBrush(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
 
         private const int HideDelayMs = 650;
@@ -32,6 +32,7 @@ namespace RightDock
         private readonly AppSettings _settings;
         private readonly ModuleManager _modules;
         private readonly List<Pin> _pins = PinStore.Load();
+        private readonly Dictionary<ModuleEntry, Button> _moduleButtons = new Dictionary<ModuleEntry, Button>();
         private readonly DispatcherTimer _hoverTimer;
         private readonly DispatcherTimer _slideTimer;
 
@@ -84,6 +85,7 @@ namespace RightDock
             {
                 _modules.DockItemsChanged += RebuildModuleButtons;
                 _modules.PopupCountChanged += OnPopupCountChanged;
+                _modules.PanelsChanged += UpdateActiveIndicators;
             }
 
             _hoverTimer = new DispatcherTimer(DispatcherPriority.Normal)
@@ -152,7 +154,8 @@ namespace RightDock
             {
                 _modules.DockItemsChanged -= RebuildModuleButtons;
                 _modules.PopupCountChanged -= OnPopupCountChanged;
-                _modules.ClosePopups();
+                _modules.PanelsChanged -= UpdateActiveIndicators;
+                _modules.CloseAllPanels();
             }
 
             base.OnClosing(e);
@@ -466,6 +469,7 @@ namespace RightDock
         private void RebuildModuleButtons()
         {
             ModulesPanel.Children.Clear();
+            _moduleButtons.Clear();
 
             List<ModuleEntry> entries = _modules?.GetDockEntries() ?? new List<ModuleEntry>();
 
@@ -505,10 +509,22 @@ namespace RightDock
                 button.Click += (_, __) => _modules.ToggleCompact(captured, button);
                 button.ContextMenu = BuildModuleMenu(captured, button);
 
+                _moduleButtons[entry] = button;
                 ModulesPanel.Children.Add(button);
             }
 
             ModulesDivider.Visibility = entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateActiveIndicators();
+        }
+
+        private void UpdateActiveIndicators()
+        {
+            if (_modules == null) return;
+
+            foreach (KeyValuePair<ModuleEntry, Button> pair in _moduleButtons)
+            {
+                pair.Value.Tag = _modules.IsPanelOpen(pair.Key) ? "active" : null;
+            }
         }
 
         private ContextMenu BuildModuleMenu(ModuleEntry entry, Button anchor)

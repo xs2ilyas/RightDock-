@@ -49,6 +49,7 @@ namespace RightDock.Tests
                 RunConfig();
                 RunTiming();
                 RunPreview();
+                RunRingtones(root);
             }
             finally
             {
@@ -337,6 +338,55 @@ namespace RightDock.Tests
             string truncated = SmartClipboardModule.Preview(new string('x', 80), 50);
             Check("long preview truncated with ellipsis",
                 truncated.Length == 50 && truncated.EndsWith("…"), "length " + truncated.Length);
+        }
+
+        private static void RunRingtones(string root)
+        {
+            Section("ringtones");
+
+            Check("silent is valid", Ringtones.IsValid(Ringtones.Silent));
+            Check("default focus tone is built in", BellSynth.IsKnown(Ringtones.DefaultFocus));
+            Check("unknown key is invalid", !Ringtones.IsValid("no-such-tone"));
+            Check("empty key is invalid", !Ringtones.IsValid(" "));
+
+            foreach (SoundOption tone in BellSynth.Catalog)
+            {
+                byte[] wav = BellSynth.CreateWav(tone.Key);
+                Check("tone renders: " + tone.Key, wav != null && wav.Length > 44);
+                Check("tone length sane: " + tone.Key,
+                    BellSynth.DurationOf(tone.Key) > 0.2 && BellSynth.DurationOf(tone.Key) < 10,
+                    BellSynth.DurationOf(tone.Key).ToString("0.00"));
+            }
+
+            List<RingtoneOption> options = Ringtones.Options(null);
+            Check("options start with silent", options.Count > 0 && options[0].Key == Ringtones.Silent);
+            Check("options list every built-in tone",
+                BellSynth.Catalog.All(tone => options.Any(option => option.Key == tone.Key)));
+            Check("options have unique keys",
+                options.Select(option => option.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count() == options.Count);
+
+            foreach (RingtoneOption windows in options.Where(option => option.Group == RingtoneGroup.Windows))
+            {
+                Check("windows sound exists: " + windows.Key, File.Exists(Ringtones.WindowsPath(windows.Key)));
+            }
+
+            Check("windows display name", Ringtones.DisplayName("win:Alarm01") == "Alarm 1",
+                Ringtones.DisplayName("win:Alarm01"));
+
+            string custom = Path.Combine(root, "My Bell.wav");
+            File.WriteAllBytes(custom, BellSynth.CreateWav(Ringtones.DefaultFocus));
+            string key = Ringtones.FileKey(custom);
+            Check("custom file key round-trips", Ringtones.FilePath(key) == custom);
+            Check("custom file is valid", Ringtones.IsValid(key));
+            Check("custom file display name", Ringtones.DisplayName(key) == "My Bell", Ringtones.DisplayName(key));
+            Check("custom file is listed when selected",
+                Ringtones.Options(key).Any(option => option.Key == key && option.Group == RingtoneGroup.Custom));
+            Check("missing custom file is invalid", !Ringtones.IsValid(Ringtones.FileKey(custom + ".missing")));
+
+            double seconds = SoundService.WavDuration(custom);
+            Check("wav duration matches synth length",
+                Math.Abs(seconds - BellSynth.DurationOf(Ringtones.DefaultFocus)) < 0.1,
+                seconds.ToString("0.00") + " vs " + BellSynth.DurationOf(Ringtones.DefaultFocus).ToString("0.00"));
         }
     }
 }

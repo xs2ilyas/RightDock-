@@ -34,7 +34,7 @@
         <TextBlock x:Name="EmptyText" Style="{StaticResource MdCaption}" Margin="1,2,0,0"
                    Text="Nothing due today."/>
 
-        <Button Style="{StaticResource MdGhostButton}" Content="Open dashboard"
+        <Button Style="{StaticResource MdGhostButton}" Content="All tasks  ›"
                 FontSize="10.5" HorizontalAlignment="Right" Margin="0,10,0,0" Click="Open_Click"/>
     </StackPanel>
 </UserControl>

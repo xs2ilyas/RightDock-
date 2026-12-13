@@ -1,7 +1,23 @@
+using System;
 using System.Windows;
 
 namespace RightDock.Modules
 {
+    /// <summary>
+    /// A module that shows its own window instead of the standard dock popup
+    /// (for example the Focus timer, which can stay open, pinned and compact).
+    /// </summary>
+    internal interface ICustomSurfaceModule
+    {
+        bool IsSurfaceOpen { get; }
+
+        event Action SurfaceChanged;
+
+        void ToggleSurface(FrameworkElement anchor);
+
+        void CloseSurface();
+    }
+
     internal interface IProductivityModule
     {
         string Id { get; }
@@ -13,6 +29,8 @@ namespace RightDock.Modules
         string IconKey { get; }
 
         bool ShowInDockByDefault { get; }
+
+        bool HasExpandedView { get; }
 
         void Initialize(ModuleContext context);
 
@@ -38,6 +56,8 @@ namespace RightDock.Modules
         public abstract string IconKey { get; }
 
         public virtual bool ShowInDockByDefault => true;
+
+        public virtual bool HasExpandedView => true;
 
         public virtual void Initialize(ModuleContext context)
         {

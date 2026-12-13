@@ -1,10 +1,10 @@
 # Right Dock
 
-A native, single-process productivity dock for the right edge of Windows. Right Dock reserves a slim strip of the desktop next to the taskbar area, keeps your files and fourteen built-in productivity modules one click away, and gets out of the way with auto-hide.
+A native, single-process productivity dock for the right edge of Windows. Right Dock reserves a slim strip of the desktop next to the taskbar area, keeps your files and eight focused productivity modules one click away, and gets out of the way with auto-hide.
 
-Built with WPF on .NET 5 — no WebView, no Electron, no background services, no network calls.
+Built with WPF on **.NET 10 (LTS)** — free and open to build, no WebView, no Electron, no background services, no network calls.
 
-> Current release: **1.14.0** — dock shell, fourteen modules, clipboard history with human-like typing and reusable snippets, saved prompts, per-module icon/color/size customization, local SQLite storage, toggleable notifications, ten synthesized bell sounds, a draggable focus mini timer, a system tray icon, and reliable return from fullscreen apps.
+> Current release: **2.0.0** — a redesigned navy-and-mint interface, a rebuilt Focus timer with a full panel, a compact bar, break cycles and a ringtone that rings three times, eight modules (Dashboard, Focus, Tasks, Reminders, Notes, Quick Tools, Prompts, Smart Clipboard), local SQLite storage, a system tray icon, and reliable return from fullscreen apps.
 
 ## Highlights
 
@@ -13,13 +13,14 @@ Built with WPF on .NET 5 — no WebView, no Electron, no background services, no
 - **Auto-hide with edge reveal** — hover the rightmost 5 px of the screen to slide the dock in; it slides away after the cursor leaves. Fullscreen apps hide it automatically and it comes back when fullscreen ends, like the taskbar; menus and dialogs pause it.
 - **Pins with icons** — add `.exe`, `.lnk`, `.bat`, `.cmd`, `.msc` and `.appref-ms` files (multi-select), launch with a left click, remove from the right-click menu. Choose from **181 built-in Lucide outline glyphs** or drop your own `*.svg` into `%APPDATA%\RightDock\icons`.
 - **Icon customization** — pick a dock-wide icon size (20/26/30/34 px) in Appearance, then override the glyph, color and size of any single module from **Customize icon…** in Settings → Modules or the module's right-click menu. Overrides live in SQLite and can be reset per attribute or all at once; the Add, Settings and Close buttons keep their fixed size.
-- **Fourteen productivity modules** — focus sessions, tasks, reminders, notes, prompts, clipboard history with snippets, habits, medication, health, dashboard, calendar, statistics, quick tools and learning. Compact views sit beside the dock; most modules also open a full expanded window.
+- **Eight productivity modules** — dashboard, focus timer, tasks, reminders, notes, quick tools, prompts and Smart Clipboard. Compact views sit beside the dock with an **Open full view** button in their header; the dock marks every module whose panel is open.
+- **One consistent design** — a shared design system (`Modules/ModuleTheme.xaml` + `Modules/Palette.cs`) gives every window the same navy surfaces, mint accent, rounded cards, toggles, chips, inputs and slim scrollbars.
 - **Smart Clipboard** — every copied text lands in a persistent history with search, pins, copy-back, per-item delete and clear-all, plus a snippet library with categories and tags. **Type** sends any entry into the last focused app character by character with a human-like rhythm (Unicode key events, never paste), with pause/resume, stop and an Escape safety net. A Ctrl + Win chord — or a configurable alternative — opens the floating panel from anywhere.
 - **Saved prompts** — the Prompts module keeps reusable prompt text in SQLite. One popup lists everything saved with **Copy**, **Edit** and **Delete** per prompt; Copy puts the exact text on the clipboard, ready for any chat, editor or terminal.
-- **Focus mini timer** — starting a session pops a small 176×64 draggable pill at the bottom-right with the countdown, a pin button for always-on-top, and a close button. Its position and pin state persist in `settings.json`; time turns amber while paused.
+- **Focus timer** — a dedicated window with a large progress ring, stop / play-pause / skip controls, a settings side panel (focus length, break length, ringtone, auto-start break, auto-start focus, start with Windows), keep-on-top pin, and a one-click **compact bar** that shows the phase, the countdown and a play button. Focus and break alternate automatically; the window keeps its place next to the dock and remembers where you drag it.
 - **System tray icon** — the Right Dock icon sits in the notification area. Left-click brings the dock back; the right-click menu keeps the dock visible, minimizes it to the tray (releasing the reserved work area), restarts it, or exits cleanly.
-- **In-app toasts** — focus completion and reminders raise a clickable toast that opens the dashboard. No Windows notification registration is required.
-- **Ten bell sounds** — focus completion rings three times and reminders ring once, each using its own selectable tone. All ten WAVs are synthesized on the device at runtime; no audio files or downloads.
+- **In-app notices** — focus, break and reminder events raise a clickable card in the bottom-right corner. No Windows notification registration is required.
+- **Ringtones** — the end of every focus session and break rings **three times** with the ringtone you pick: 15 tones synthesized on the device, the alarm and ring sounds that ship with Windows, or your own WAV/MP3/WMA/M4A/AAC file. Reminders ring once with their own tone.
 - **Local-first data** — SQLite with WAL and versioned migrations, backup/restore as a zip archive, and a restart-safe staged restore. Nothing leaves the machine.
 - **Single instance** — a second launch exits immediately; the restore flow relaunches the app with `--restart`.
 
@@ -27,28 +28,24 @@ Built with WPF on .NET 5 — no WebView, no Electron, no background services, no
 
 | Module | Icon | What it does |
 | --- | --- | --- |
-| **Dashboard** | `layout-dashboard` | Daily overview built from all stores: focus, tasks, habits, medication, next reminder, notes and health, plus a 2×3 widget grid and quick actions. |
-| **Focus** | `timer` | 15/25/45/60-minute sessions with pause/resume, task linking, 7-day history, a triple bell + toast on completion, and a draggable mini timer pill. |
+| **Dashboard** | `layout-dashboard` | Greeting with today's summary, tiles for focus, tasks, reminders, notes and prompts, a 7-day focus chart, today's tasks, upcoming reminders and recent notes. |
+| **Focus** | `timer` | Focus/break timer (5–120 min focus, 1–30 min break) with a full panel, a compact bar, pause/resume, stop, skip, task linking, a 3× ringtone at every phase end, 7-day chart and session history. |
 | **Tasks** | `clipboard-list` | Due dates, categories, projects, priorities, and once/daily/weekly/monthly recurrence with Today/Upcoming/Completed/All views and search. |
-| **Reminders** | `bell` | One-time, daily, weekly and custom-day reminders with notes, snooze (5/10/30/60 min), history, and a single bell + toast when due. |
+| **Reminders** | `bell` | One-time, daily, weekly and custom-day reminders with notes, snooze (5/10/30/60 min), history, and a single ring + notice when due. |
 | **Notes** | `notebook-pen` | Quick capture, pinning, categories, search, archive/restore, and one-click conversion into a task or reminder. |
-| **Prompts** | `wand-sparkles` | Saved reusable prompts in a single popup: add, copy to the clipboard, edit or two-click delete, newest first, kept across restarts. |
+| **Quick Tools** | `wrench` | Exactly three tools: quick note, guided breathing (Box, 4-7-8, Calm, Coherent) and scheduled screen breaks. |
+| **Prompts** | `sparkles` | Saved reusable prompts in a single popup: add, copy to the clipboard, edit or two-click delete, newest first, kept across restarts. |
 | **Smart Clipboard** | `clipboard-list` | Clipboard history with search, pins, copy-back and clear-all; a snippet library with categories and tags; and a human-like Unicode typing engine with pause, stop and a floating panel triggered by Ctrl + Win. |
-| **Habits** | `target` | Ten seeded starter habits, custom boolean/counter/duration habits, streaks, and a last-7-days matrix. |
-| **Medication** | `pill` | Medications with multiple dose times and weekday/weekend rules, pending/taken/skipped/snoozed/missed states, and scheduled dose reminders. |
-| **Health & Lifestyle** | `heart-pulse` | Eight daily metrics (water, meals, sleep, activity, vegetables, fruits, relaxation, weight) with ring views and 7-day trends. |
-| **Calendar** | `calendar-days` | Monday-start month planner that aggregates tasks, reminders, medication doses and focus sessions, with a per-day agenda and quick add. |
-| **Statistics** | `chart-column` | Daily/weekly/monthly charts for focus minutes, completed tasks, habit rate and medication adherence. |
-| **Quick Tools** | `sparkles` | Deliberately exactly three tools: quick note, guided breathing (Box, 4-7-8, Calm, Coherent) and scheduled screen breaks. |
-| **Learning** | `graduation-cap` | Goals with categories, units and due dates, progress tracking, and logged sessions that advance minute/hour goals automatically. |
 
 Every module can be hidden from the dock or disabled in Settings without deleting its data.
+
+> **Upgrading from 1.x:** Habits, Medication, Health & Lifestyle, Calendar, Statistics and Learning were removed in 2.0.0. Their tables stay untouched in `rightdock.db`, so nothing is lost; check out the `1.14.0` source if you ever need them back.
 
 ## Requirements
 
 - Windows 10 version 1809 (build 17763) or newer, or Windows 11, 64-bit.
-- [.NET 5 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/5.0) for the published build (the default publish is framework-dependent).
-- **To build:** .NET 5 SDK (5.0.4xx or newer).
+- [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (free) for the published build, or publish with `-SelfContained` to bundle it.
+- **To build:** .NET 10 SDK (free; 10.0.100 or newer).
 - **Optional:** [Inno Setup 6](https://jrsoftware.org/isinfo.php) for building the setup executable.
 
 ## Build and run
@@ -72,25 +69,25 @@ The script writes `publish\` and `dist\RightDock-<version>-win-x64.zip`. Add `-S
 ## Using the dock
 
 - **Add a pin** — click `+` at the bottom of the dock, pick one or more executables or shortcuts. Right-click a pin for **Remove from dock**, or click the pencil badge to change its icon.
-- **Change the icon** — the picker offers 181 categories icons, live search by name or category, a **This app** reset, and any SVGs you place in `%APPDATA%\RightDock\icons`.
-- **Open a module** — left-click its icon; the compact view opens beside the dock, and the expand button opens the full window. Toasts open the dashboard when clicked.
-- **Prompts** — click the wand icon to list saved prompts. **+ New** saves a title and prompt text; **Copy** puts the prompt body on the clipboard; **Edit** reopens the prompt; **Delete** asks for a second confirming click. The list survives restarts.
+- **Change the icon** — the picker offers 181 categorized icons, live search by name or category, a **This app** reset, and any SVGs you place in `%APPDATA%\RightDock\icons`.
+- **Open a module** — left-click its icon; the compact view opens beside the dock, and the expand button in its header opens the full window. Clicking a notice opens the related module.
+- **Prompts** — click the sparkles icon to list saved prompts. **+ New** saves a title and prompt text; **Copy** puts the prompt body on the clipboard; **Edit** reopens the prompt; **Delete** asks for a second confirming click. The list survives restarts.
 - **Smart Clipboard** — click the clipboard icon, or press **Ctrl + Win** (configurable in its settings) from any app, to open the floating panel beside the pointer. History lists copied text newest first with **Copy**, **Type**, **Save** (as a snippet), **Pin** and a two-click **Delete**; **Clear all** needs a confirming click. **Type** sends an entry into the last focused app with a 1–5 s countdown and a pausable, stoppable status pill; Escape also stops. **Full manager** opens the History, Snippets and Settings tabs, where the snippet editor, categories, tags, search and typing options live.
-- **Focus timer** — start a focus session and the mini timer appears at the bottom-right. Drag it anywhere by its body; the pin button toggles always-on-top; X hides it while the session keeps running. It returns on the next Start and disappears on reset or completion.
+- **Focus timer** — click the clock icon to open the timer next to the dock. **Play** starts or pauses, **Stop** ends the session (sessions under a minute are not recorded), **Skip** jumps to the break or back to focus. The gear opens the settings side panel; the pin keeps the window on top; the minimize button switches to the compact bar (double-click it, or click its logo, to expand again). Drag either view by its body. Esc hides the window and Space toggles play/pause. **History ›** opens the full view with the 7-day chart, linked task and session history.
 - **Tray icon** — left-click the Right Dock icon in the notification area to bring the dock back. Right-click for **Open Right Dock**, **Minimize to tray** (releases the reserved work area until restored), **Restart Right Dock** and **Exit Right Dock**.
 - **Auto-hide** — hover the right edge of the screen to reveal the dock. Turn it off in Settings → General if you prefer it always visible.
-- **Settings** — click the gear. Six pages: **General** (auto-hide), **Appearance** (icon color presets, rainbow swatch, native color picker), **Modules** (enable/hide), **Notifications** (alerts plus focus/reminder bell pickers), **Data** (database info, backup, restore, integrity check) and **Startup** (run at Windows sign-in).
+- **Settings** — click the gear. Six pages: **General** (auto-hide), **Appearance** (icon color presets, rainbow swatch, native color picker, icon size), **Modules** (enable/hide, per-module icon), **Notifications** (notices plus the focus & break ringtone and the reminder sound), **Data** (database info, backup, restore, integrity check) and **Startup** (run at Windows sign-in).
 
-## Focus and reminder bells
+## Ringtones
 
-Open **Settings → Notifications → Sounds**:
+Pick the focus & break ringtone in the Focus window's settings panel (gear) or in **Settings → Notifications → Sounds**; both show the same list:
 
-- **Focus completion** rings **three times** using the selected focus bell (default **Classic**).
-- **Reminders** ring **once** using the selected reminder bell (default **Soft**).
-- Each picker offers ten tones: Classic, Soft, Glass, Marimba, Temple, Digital, Harp, Music Box, Resonant and Bright, with a **Preview** button for every tone.
-- Previews play even when notifications are off; live bells follow the notifications toggle.
-- The WAVs are generated in memory (44.1 kHz PCM16) on first use and cached, so an idle session holds no audio buffers.
-- Bells play on the Windows default output device.
+- **Ringtones** — 15 tones generated on the device: Classic Bell, Soft Chime, Glass Bell, Marimba, Temple Bowl, Digital Chime, Harp Pluck, Music Box, Deep Resonant, Bright Bell, Rising Chime (default), Doorbell, Digital Alarm, Kalimba and Sunrise.
+- **Windows sounds** — Alarm 1–10 and Ring 1–10 from `C:\Windows\Media`, when present.
+- **Your sound** — **Browse…** accepts a WAV, MP3, WMA, M4A or AAC file. Right Dock remembers its path; if the file is later moved or deleted the default tone is used.
+- **Silent** turns the ringtone off.
+
+When a focus session or a break ends, the ringtone rings **three times** (each ring is capped at 6 seconds, with a short gap) — even while notifications are off, because the timer is something you explicitly started. Click **Silence** under the timer (or the play button next to the ringtone picker) to stop it early. Reminders ring **once** with their own tone and follow the notifications switch. Sounds play on the Windows default output device.
 
 ## Data and privacy
 
@@ -100,7 +97,7 @@ All data stays under `%APPDATA%\RightDock`:
 | --- | --- |
 | `rightdock.db` | SQLite database (WAL mode) with all module data |
 | `pins.json` | Pinned shortcuts and their icons |
-| `settings.json` | Auto-hide, icon color, notifications, focus/reminder sounds, mini timer position and pin |
+| `settings.json` | Auto-hide, icon color and size, notifications, ringtones, focus/break lengths, auto-start options, timer window position and pin |
 | `icons\` | Optional custom SVG icons |
 | `backups\` | Zip backups and pre-restore safety copies |
 | `logs\` | Append-only UTC logs, rotated at 1 MB |
@@ -128,8 +125,8 @@ RightDock/
 ├─ StartupRegistration.cs     HKCU Run entry for run-at-startup
 ├─ DockServices.cs            Composition root (settings, data, scheduler, …)
 ├─ Data/                      SQLite database, stores, backup/restore service
-├─ Services/                  Scheduler, notification service, logging, bell synthesis/playback
-├─ Modules/                   Module manager, popup host, shared theme, fourteen modules
+├─ Services/                  Scheduler, notices, logging, tone synthesis, ringtone catalog and playback
+├─ Modules/                   Module manager, popup host, shared theme and palette, eight modules
 ├─ Resources/                 App icon and shared assets
 ├─ installer/RightDock.iss    Inno Setup 6 per-user installer script
 └─ tools/                     Publish, UIA testing, profiling, stress, icon helpers
@@ -164,6 +161,7 @@ Right Dock is designed to stay small while idle. Measured on Windows 11 (2560×1
 | 1.12.0 (module icon customization, idle) | 119.3 MB | 69.3 MB | 0.016 s over 10 s | 442 / 15 |
 | 1.13.0 (thirteen modules incl. Prompts, idle; 1920×1200) | 131.2 MB | 67.1 MB | 0.016 s over 10 s | 560 / 14 |
 | 1.14.0 (fourteen modules incl. Smart Clipboard, idle) | 121.8 MB | 64.6 MB | 0.031 s over 30 s | 499 / 15 |
+| 2.0.0 (eight modules, .NET 10) | not yet measured | | | |
 
 A 27-cycle UI stress run across all modules plateaued at roughly 111 MB private / 163 MB working set with flat handle, GDI and USER counts, confirming popups are reclaimed.
 
@@ -200,11 +198,12 @@ A 27-cycle UI stress run across all modules plateaued at roughly 111 MB private 
 | 1.12.0 | Dock-wide icon size plus per-module icon, color and size overrides |
 | 1.13.0 | Prompts module: save, copy, edit and delete reusable prompt text |
 | 1.14.0 | Smart Clipboard: clipboard history, snippets, human-like Unicode typing, Ctrl + Win panel |
+| 2.0.0 | .NET 10, full visual redesign, new Focus timer with compact bar and 3× ringtones, six modules retired |
 
 ## Known limitations
 
-- Bells play through the default output device only; the app does not choose a device.
-- Focus, reminder and medication alerts appear as in-app toasts while Right Dock is running; there is no Windows toast/notification fallback when the app is closed.
+- Ringtones play through the default output device only; the app does not choose a device.
+- Focus, break and reminder alerts appear as in-app notices while Right Dock is running; there is no Windows toast/notification fallback when the app is closed.
 - The dock targets the primary monitor on the right edge; it is not a multi-monitor-per-dock app.
 - Module icons support individual glyph, color and size overrides; pinned apps follow the dock-wide icon size and color (a pin's glyph can still be changed from its menu).
 - Prompts copy to the clipboard only; Right Dock does not paste into the focused app. Prompt search, tags and folders are not implemented yet.
@@ -215,7 +214,7 @@ A 27-cycle UI stress run across all modules plateaued at roughly 111 MB private 
 
 ## Third-party notices
 
-Bundled icons and dependencies are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): Lucide (ISC), Feather (MIT), Microsoft.Data.Sqlite (MIT) and SQLite (public domain). The ten bell tones are synthesized by the application itself.
+Bundled icons and dependencies are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): Lucide (ISC), Feather (MIT), Microsoft.Data.Sqlite (MIT) and SQLite (public domain). The built-in ringtones are synthesized by the application itself; Windows sounds are read from the local Windows installation and are not redistributed.
 
 ## License
 

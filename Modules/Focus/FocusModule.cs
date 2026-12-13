@@ -6,38 +6,57 @@ using RightDock.Data;
 
 namespace RightDock.Modules.Focus
 {
-    internal sealed class FocusModule : ProductivityModule
+    internal enum FocusPhase
     {
-        internal static readonly int[] Presets = { 15, 25, 45, 60 };
+        Focus,
+        Break,
+    }
+
+    /// <summary>
+    /// Focus and break timer. A focus session counts down, rings three times and hands over to
+    /// a break (started automatically if enabled); the break rings three times and hands back.
+    /// The timer lives in its own window with a full panel and a compact bar.
+    /// </summary>
+    internal sealed class FocusModule : ProductivityModule, ICustomSurfaceModule
+    {
+        /// <summary>Sessions shorter than this are discarded instead of saved when stopped early.</summary>
+        private const int MinimumRecordedSeconds = 60;
 
         private ModuleContext _context;
         private FocusStore _store;
         private TaskStore _tasks;
         private DispatcherTimer _timer;
+        private FocusWindow _window;
 
+        private FocusPhase _phase = FocusPhase.Focus;
         private string _sessionId;
         private int _plannedSeconds = 25 * 60;
         private int _elapsedSeconds;
         private DateTime _segmentStartUtc;
         private bool _running;
         private bool _paused;
+        private int _lastShownRemaining = -1;
         private string _taskId;
         private string _taskTitle;
-        private int _presetMinutes = 25;
 
         private FocusStats _stats = new FocusStats();
         private List<FocusSessionItem> _history = new List<FocusSessionItem>();
-        private FocusMiniWindow _mini;
 
         internal event Action Changed;
+
+        public event Action SurfaceChanged;
 
         public override string Id => "focus";
 
         public override string Name => "Focus";
 
-        public override string Description => "Timed focus sessions with daily totals and session history.";
+        public override string Description => "Focus and break timer with ringtones, a compact bar and session history.";
 
         public override string IconKey => "lucide:timer";
+
+        internal AppSettings Settings => _context?.Settings;
+
+        internal FocusPhase Phase => _phase;
 
         internal bool IsRunning => _running;
 
@@ -45,7 +64,13 @@ namespace RightDock.Modules.Focus
 
         internal bool IsActive => _running || _paused;
 
-        internal int PresetMinutes => _presetMinutes;
+        internal bool IsRinging => _context?.Sounds?.IsRinging == true;
+
+        internal int PlannedSeconds => _plannedSeconds;
+
+        internal int FocusMinutes => Settings?.FocusMinutes ?? 25;
+
+        internal int BreakMinutes => Settings?.BreakMinutes ?? 5;
 
         internal string TaskTitle => _taskTitle;
 
@@ -69,18 +94,36 @@ namespace RightDock.Modules.Focus
 
         internal int RemainingSeconds => Math.Max(0, _plannedSeconds - ElapsedSeconds);
 
-        internal double Progress => _plannedSeconds <= 0
-            ? 0
-            : Math.Min(1.0, (double)ElapsedSeconds / _plannedSeconds);
+        /// <summary>Exact fraction of the phase left, for the ring (1 = full, 0 = done).</summary>
+        internal double RemainingFraction
+        {
+            get
+            {
+                if (_plannedSeconds <= 0) return 1;
+
+                double seconds = _elapsedSeconds;
+                if (_running) seconds += (DateTime.UtcNow - _segmentStartUtc).TotalSeconds;
+                seconds = Math.Max(0, Math.Min(_plannedSeconds, seconds));
+                return 1 - seconds / _plannedSeconds;
+            }
+        }
+
+        /// <summary>Legacy progress (0..1 elapsed) for the dashboard.</summary>
+        internal double Progress => 1 - RemainingFraction;
+
+        public bool IsSurfaceOpen => (_window != null && _window.IsVisible) || IsActive;
 
         public override void Initialize(ModuleContext context)
         {
             _context = context;
             _store = new FocusStore(context.Database);
             _tasks = new TaskStore(context.Database);
+            _plannedSeconds = FocusMinutes * 60;
 
-            _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(200) };
             _timer.Tick += OnTick;
+
+            if (context.Sounds != null) context.Sounds.RingingChanged += () => Changed?.Invoke();
         }
 
         public override void Activate()
@@ -91,25 +134,24 @@ namespace RightDock.Modules.Focus
 
         public override void Deactivate()
         {
-            CloseMiniTimer();
+            CloseSurface();
             _timer?.Stop();
-
-            if (_sessionId != null)
-            {
-                int elapsed = ElapsedSeconds;
-                if (elapsed > 0) _store?.Finish(_sessionId, DateTime.UtcNow, elapsed, false);
-                _sessionId = null;
-            }
+            _context?.Sounds?.StopRinging();
+            EndFocusSession(completed: false);
 
             _running = false;
             _paused = false;
             _elapsedSeconds = 0;
+            _phase = FocusPhase.Focus;
+            _plannedSeconds = FocusMinutes * 60;
             RefreshData();
+            SurfaceChanged?.Invoke();
         }
 
         public override FrameworkElement CreateCompactView()
         {
-            return new FocusCompactView(this);
+            // The focus timer opens in its own window instead (see ToggleSurface).
+            return null;
         }
 
         public override FrameworkElement CreateExpandedView()
@@ -117,30 +159,152 @@ namespace RightDock.Modules.Focus
             return new FocusExpandedView(this);
         }
 
-        internal void SetPreset(int minutes)
-        {
-            if (IsActive || Array.IndexOf(Presets, minutes) < 0) return;
+        // ---- Window ----------------------------------------------------------------------
 
-            _presetMinutes = minutes;
-            _plannedSeconds = minutes * 60;
-            Changed?.Invoke();
+        public void ToggleSurface(FrameworkElement anchor)
+        {
+            if (_window != null && _window.IsVisible)
+            {
+                if (_window.IsCompact)
+                {
+                    _window.SetCompact(false);
+                    _window.Activate();
+                    return;
+                }
+
+                if (_window.Topmost || _window.IsActive)
+                {
+                    HideWindow();
+                    return;
+                }
+
+                _window.Activate();
+                return;
+            }
+
+            ShowWindow(compact: false, anchor: anchor);
+        }
+
+        public void CloseSurface()
+        {
+            HideWindow();
+        }
+
+        internal void ShowWindow(bool compact = false, FrameworkElement anchor = null)
+        {
+            AppSettings settings = Settings;
+            if (settings == null) return;
+
+            if (_window == null)
+            {
+                var window = new FocusWindow(this);
+                window.IsVisibleChanged += (_, __) => SurfaceChanged?.Invoke();
+                window.Closed += (_, __) =>
+                {
+                    if (ReferenceEquals(_window, window)) _window = null;
+                    SurfaceChanged?.Invoke();
+                };
+                _window = window;
+            }
+
+            _window.Present(compact, anchor);
+        }
+
+        internal void HideWindow()
+        {
+            _window?.Hide();
+        }
+
+        internal void OpenHistory()
+        {
+            _context?.OpenExpanded?.Invoke(Id);
+        }
+
+        // ---- Settings --------------------------------------------------------------------
+
+        internal void SetFocusMinutes(int minutes)
+        {
+            AppSettings settings = Settings;
+            if (settings == null || Array.IndexOf(AppSettings.FocusMinuteOptions, minutes) < 0) return;
+            if (settings.FocusMinutes == minutes) return;
+
+            settings.FocusMinutes = minutes;
+            SaveSettings();
+
+            if (_phase == FocusPhase.Focus && !IsActive) _plannedSeconds = minutes * 60;
+            RaiseChanged();
+        }
+
+        internal void SetBreakMinutes(int minutes)
+        {
+            AppSettings settings = Settings;
+            if (settings == null || Array.IndexOf(AppSettings.BreakMinuteOptions, minutes) < 0) return;
+            if (settings.BreakMinutes == minutes) return;
+
+            settings.BreakMinutes = minutes;
+            SaveSettings();
+
+            if (_phase == FocusPhase.Break && !IsActive) _plannedSeconds = minutes * 60;
+            RaiseChanged();
+        }
+
+        internal void SetAutoStartBreak(bool enabled)
+        {
+            if (Settings == null || Settings.AutoStartBreak == enabled) return;
+            Settings.AutoStartBreak = enabled;
+            SaveSettings();
+            RaiseChanged();
+        }
+
+        internal void SetAutoStartFocus(bool enabled)
+        {
+            if (Settings == null || Settings.AutoStartFocus == enabled) return;
+            Settings.AutoStartFocus = enabled;
+            SaveSettings();
+            RaiseChanged();
+        }
+
+        internal void SetRingtone(string key)
+        {
+            if (Settings == null || string.IsNullOrWhiteSpace(key) || Settings.FocusSound == key) return;
+            Settings.FocusSound = key;
+            SaveSettings();
+            RaiseChanged();
+        }
+
+        internal void PreviewRingtone(string key)
+        {
+            _context?.Sounds?.PreviewRingtone(key);
+        }
+
+        internal void SetPinned(bool pinned)
+        {
+            if (Settings == null) return;
+            Settings.MiniTimerPinned = pinned;
+            SaveSettings();
+        }
+
+        internal void SaveSettings()
+        {
+            if (Settings != null) SettingsStore.Save(Settings);
+        }
+
+        // ---- Controls --------------------------------------------------------------------
+
+        /// <summary>Play / pause / resume, the main button.</summary>
+        internal void Toggle()
+        {
+            SilenceRingtone();
+
+            if (_running) Pause();
+            else if (_paused) Resume();
+            else Start();
         }
 
         internal void Start()
         {
-            if (IsActive || _store == null) return;
-
-            DateTime now = DateTime.UtcNow;
-            _plannedSeconds = _presetMinutes * 60;
-            _sessionId = _store.Start(now, _plannedSeconds, _taskId);
-            _elapsedSeconds = 0;
-            _segmentStartUtc = now;
-            _running = true;
-            _paused = false;
-
-            _timer.Start();
-            ShowMiniTimer();
-            Changed?.Invoke();
+            SilenceRingtone();
+            StartPhase();
         }
 
         internal void Pause()
@@ -152,46 +316,73 @@ namespace RightDock.Modules.Focus
             _paused = true;
             _timer.Stop();
 
-            Changed?.Invoke();
+            RaiseChanged();
         }
 
         internal void Resume()
         {
             if (!_paused) return;
 
+            SilenceRingtone();
             _segmentStartUtc = DateTime.UtcNow;
             _running = true;
             _paused = false;
             _timer.Start();
 
-            Changed?.Invoke();
+            RaiseChanged();
         }
 
-        internal void Reset()
+        /// <summary>Stops the timer and returns to a fresh focus session.</summary>
+        internal void Stop()
         {
-            CloseMiniTimer();
+            SilenceRingtone();
             _timer?.Stop();
-
-            if (_sessionId != null)
-            {
-                _store?.Discard(_sessionId);
-                _sessionId = null;
-            }
+            EndFocusSession(completed: false);
 
             _running = false;
             _paused = false;
             _elapsedSeconds = 0;
+            _phase = FocusPhase.Focus;
+            _plannedSeconds = FocusMinutes * 60;
 
-            Changed?.Invoke();
+            RefreshData();
+            SurfaceChanged?.Invoke();
+        }
+
+        /// <summary>Ends the current phase early and moves to the next one, keeping the run state.</summary>
+        internal void Skip()
+        {
+            SilenceRingtone();
+            bool keepRunning = _running;
+
+            _timer?.Stop();
+            EndFocusSession(completed: false);
+
+            _running = false;
+            _paused = false;
+            _elapsedSeconds = 0;
+            SwitchPhase(_phase == FocusPhase.Focus ? FocusPhase.Break : FocusPhase.Focus);
+
+            if (keepRunning) StartPhase();
+            else
+            {
+                RefreshData();
+                SurfaceChanged?.Invoke();
+            }
+        }
+
+        internal void SilenceRingtone()
+        {
+            _context?.Sounds?.StopRinging();
         }
 
         internal void SetTask(string taskId, string title)
         {
-            if (IsActive) return;
+            if (IsActive && _phase == FocusPhase.Focus) return;
 
             _taskId = string.IsNullOrWhiteSpace(taskId) ? null : taskId;
             _taskTitle = _taskId == null ? null : title;
-            Changed?.Invoke();
+            RaiseChanged();
         }
 
         internal List<TaskItem> GetActiveTasks()
@@ -199,80 +390,134 @@ namespace RightDock.Modules.Focus
             return _tasks?.ActiveForFocus(8) ?? new List<TaskItem>();
         }
 
-        internal void OpenDashboard()
-        {
-            _context?.OpenExpanded?.Invoke(Id);
-        }
-
         internal void RefreshData()
         {
-            if (_store == null) return;
-
-            _stats = _store.GetStats();
-            _history = _store.Recent(20);
-            Changed?.Invoke();
-        }
-
-        private void ShowMiniTimer()
-        {
-            AppSettings settings = _context?.Settings;
-            if (settings == null) return;
-
-            if (_mini == null)
+            if (_store != null)
             {
-                FocusMiniWindow mini = new FocusMiniWindow(this, settings);
-                mini.Closed += (_, __) =>
-                {
-                    if (ReferenceEquals(_mini, mini)) _mini = null;
-                };
-                _mini = mini;
+                _stats = _store.GetStats();
+                _history = _store.Recent(20);
             }
 
-            _mini.Present();
+            RaiseChanged();
         }
 
-        private void CloseMiniTimer()
+        // ---- Internals -------------------------------------------------------------------
+
+        private void StartPhase()
         {
-            FocusMiniWindow mini = _mini;
-            _mini = null;
-            mini?.Close();
+            if (IsActive || _store == null) return;
+
+            DateTime now = DateTime.UtcNow;
+            _plannedSeconds = (_phase == FocusPhase.Focus ? FocusMinutes : BreakMinutes) * 60;
+            _sessionId = _phase == FocusPhase.Focus ? _store.Start(now, _plannedSeconds, _taskId) : null;
+            _elapsedSeconds = 0;
+            _segmentStartUtc = now;
+            _running = true;
+            _paused = false;
+
+            _timer.Start();
+            RaiseChanged();
+            SurfaceChanged?.Invoke();
+        }
+
+        private void SwitchPhase(FocusPhase phase)
+        {
+            _phase = phase;
+            _plannedSeconds = (phase == FocusPhase.Focus ? FocusMinutes : BreakMinutes) * 60;
+            _lastShownRemaining = -1;
+        }
+
+        private void EndFocusSession(bool completed)
+        {
+            if (_sessionId == null) return;
+
+            int elapsed = completed ? _plannedSeconds : ElapsedSeconds;
+            if (completed || elapsed >= MinimumRecordedSeconds)
+            {
+                _store?.Finish(_sessionId, DateTime.UtcNow, elapsed, completed);
+            }
+            else
+            {
+                _store?.Discard(_sessionId);
+            }
+
+            _sessionId = null;
         }
 
         private void OnTick(object sender, EventArgs e)
         {
             if (_running && ElapsedSeconds >= _plannedSeconds)
             {
-                Complete();
+                CompletePhase();
                 return;
             }
 
-            Changed?.Invoke();
+            int remaining = RemainingSeconds;
+            if (remaining != _lastShownRemaining)
+            {
+                _lastShownRemaining = remaining;
+                Changed?.Invoke();
+            }
         }
 
-        private void Complete()
+        private void CompletePhase()
         {
-            CloseMiniTimer();
             _timer.Stop();
-
-            string completedTask = _taskTitle;
-            int minutes = _presetMinutes;
-
-            _store?.Finish(_sessionId, DateTime.UtcNow, _plannedSeconds, true);
-            _sessionId = null;
             _running = false;
             _paused = false;
             _elapsedSeconds = 0;
 
+            AppSettings settings = Settings;
+            bool autoStart;
+
+            if (_phase == FocusPhase.Focus)
+            {
+                string task = _taskTitle;
+                int focusMinutes = FocusMinutes;
+                EndFocusSession(completed: true);
+
+                _context?.Sounds?.PlayFocusComplete();
+
+                int breakMinutes = BreakMinutes;
+                string done = string.IsNullOrWhiteSpace(task)
+                    ? Minutes(focusMinutes) + " of focus done."
+                    : Minutes(focusMinutes) + " on \"" + task + "\" done.";
+                autoStart = settings?.AutoStartBreak == true;
+                string next = autoStart
+                    ? " Your " + breakMinutes + "-minute break has started."
+                    : " Time for a " + breakMinutes + "-minute break.";
+
+                _context?.Notifications?.Show("Focus complete", done + next, () => ShowWindow());
+                SwitchPhase(FocusPhase.Break);
+            }
+            else
+            {
+                _context?.Sounds?.PlayBreakComplete();
+
+                autoStart = settings?.AutoStartFocus == true;
+                string message = autoStart
+                    ? "Back to work: your " + FocusMinutes + "-minute focus session has started."
+                    : "Ready for your next " + FocusMinutes + "-minute focus session?";
+
+                _context?.Notifications?.Show("Break is over", message, () => ShowWindow());
+                SwitchPhase(FocusPhase.Focus);
+            }
+
+            if (autoStart) StartPhase();
+
             RefreshData();
+            SurfaceChanged?.Invoke();
+        }
 
-            string length = minutes == 1 ? "1 minute" : minutes + " minutes";
-            string message = string.IsNullOrWhiteSpace(completedTask)
-                ? "You finished " + length + " of focused work."
-                : "You finished " + length + " on \"" + completedTask + "\".";
+        private void RaiseChanged()
+        {
+            _lastShownRemaining = RemainingSeconds;
+            Changed?.Invoke();
+        }
 
-            _context?.Sounds?.PlayFocusComplete();
-            _context?.Notifications?.Show("Focus session complete", message,
-                () => _context.OpenExpanded?.Invoke(Id));
+        private static string Minutes(int minutes)
+        {
+            return minutes == 1 ? "1 minute" : minutes + " minutes";
         }
     }
 }

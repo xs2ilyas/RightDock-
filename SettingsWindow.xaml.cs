@@ -12,6 +12,7 @@ using System.Windows.Media;
 using Microsoft.Win32;
 using RightDock.Data;
 using RightDock.Modules;
+using RightDock.Modules.Focus;
 using RightDock.Services;
 
 namespace RightDock
@@ -24,16 +25,16 @@ namespace RightDock
 
         private static readonly Color[] Presets =
         {
-            Color.FromRgb(0xA9, 0xA9, 0xA9),
-            Color.FromRgb(0xF5, 0xF5, 0xF5),
+            Color.FromRgb(0xC3, 0xCA, 0xD6),
+            Color.FromRgb(0xF4, 0xF6, 0xFA),
+            Color.FromRgb(0x1F, 0xD8, 0xA0),
             Color.FromRgb(0x5A, 0xB0, 0xF2),
-            Color.FromRgb(0x39, 0xC2, 0xB6),
-            Color.FromRgb(0x63, 0xC1, 0x74),
+            Color.FromRgb(0xA8, 0x8B, 0xEB),
             Color.FromRgb(0xE6, 0xC8, 0x4F),
             Color.FromRgb(0xF2, 0x99, 0x4A),
             Color.FromRgb(0xEF, 0x6B, 0x6B),
             Color.FromRgb(0xE5, 0x6B, 0xA8),
-            Color.FromRgb(0xA8, 0x8B, 0xEB),
+            Color.FromRgb(0x7D, 0x87, 0x98),
         };
 
         private readonly DockServices _services;
@@ -72,7 +73,7 @@ namespace RightDock
             StartupPathRun.Text = StartupRegistration.ExecutablePath;
 
             DataPathText.Text = _services.Data.Path;
-            AboutText.Text = "RightDock " + DataBackupService.AppVersion + " · .NET 5 · schema v"
+            AboutText.Text = "RightDock " + DataBackupService.AppVersion + " · .NET " + Environment.Version.Major + " · schema v"
                 + _services.Data.SchemaVersion;
             RefreshDataSummary();
 
@@ -194,13 +195,13 @@ namespace RightDock
 
         private void BuildSoundPickers()
         {
+            RingtonePicker.Populate(FocusSoundCombo, _settings.FocusSound, 18);
+
             foreach (SoundOption option in _soundOptions)
             {
-                FocusSoundCombo.Items.Add(option.Name);
                 ReminderSoundCombo.Items.Add(option.Name);
             }
 
-            FocusSoundCombo.SelectedIndex = SoundIndex(_settings.FocusSound, BellSynth.DefaultFocus);
             ReminderSoundCombo.SelectedIndex = SoundIndex(_settings.ReminderSound, BellSynth.DefaultReminder);
 
             FocusSoundCombo.SelectionChanged += FocusSoundChanged;
@@ -251,13 +252,43 @@ namespace RightDock
         {
             if (_loading) return;
 
-            SoundOption option = SoundAt(FocusSoundCombo.SelectedIndex);
-            if (string.IsNullOrEmpty(option.Key) || option.Key == _settings.FocusSound) return;
+            string key = RingtonePicker.SelectedKey(FocusSoundCombo);
+            if (key == null) return;
 
-            _settings.FocusSound = option.Key;
-            SettingsStore.Save(_settings);
-            _services?.Sounds?.PreviewFocus(option.Key);
-            ReportPlayback("Focus sound set to " + option.Name + " · three rings.");
+            if (RingtonePicker.IsBrowse(key))
+            {
+                string picked = RingtonePicker.Browse(this, _settings.FocusSound);
+                _loading = true;
+                try
+                {
+                    if (picked != null)
+                    {
+                        _settings.FocusSound = picked;
+                        SettingsStore.Save(_settings);
+                        RingtonePicker.Populate(FocusSoundCombo, picked, 18);
+                    }
+                    else
+                    {
+                        RingtonePicker.Select(FocusSoundCombo, _settings.FocusSound);
+                    }
+                }
+                finally
+                {
+                    _loading = false;
+                }
+
+                if (picked == null) return;
+                key = picked;
+            }
+            else
+            {
+                if (string.Equals(key, _settings.FocusSound, StringComparison.OrdinalIgnoreCase)) return;
+                _settings.FocusSound = key;
+                SettingsStore.Save(_settings);
+            }
+
+            _services?.Sounds?.PreviewRingtone(key);
+            ReportPlayback("Focus and break ringtone set to " + Ringtones.DisplayName(key) + ".", false);
         }
 
         private void ReminderSoundChanged(object sender, SelectionChangedEventArgs e)
@@ -275,9 +306,10 @@ namespace RightDock
 
         private void PreviewFocusSound_Click(object sender, RoutedEventArgs e)
         {
-            string key = SelectedSoundKey(FocusSoundCombo, BellSynth.DefaultFocus);
+            string key = RingtonePicker.SelectedKey(FocusSoundCombo);
+            if (key == null || RingtonePicker.IsBrowse(key)) key = _settings.FocusSound;
             _services?.Sounds?.PreviewFocus(key);
-            ReportPlayback("Playing " + SoundName(key) + " · three rings.");
+            ReportPlayback("Playing " + Ringtones.DisplayName(key) + " · three rings, as at the end of a session.", false);
         }
 
         private void PreviewReminderSound_Click(object sender, RoutedEventArgs e)
@@ -287,9 +319,9 @@ namespace RightDock
             ReportPlayback("Playing " + SoundName(key) + " · one ring.");
         }
 
-        private void ReportPlayback(string message)
+        private void ReportPlayback(string message, bool followsNotifications = true)
         {
-            if (_settings != null && !_settings.NotificationsEnabled)
+            if (followsNotifications && _settings != null && !_settings.NotificationsEnabled)
             {
                 message += " Notifications are off, so live alerts stay silent.";
             }
@@ -321,26 +353,40 @@ namespace RightDock
 
             var iconHost = new ContentControl
             {
-                Width = 22,
-                Height = 22,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 1, 10, 0),
-                Opacity = entry.State.IsEnabled ? 1.0 : 0.55,
+                Width = 18,
+                Height = 18,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
             };
 
             FrameworkElement icon = IconRepository.CreateIconElement(
-                ModuleIconKey(entry), 20, CreateFrozenBrush(ModuleColor(entry)));
+                ModuleIconKey(entry), 18, CreateFrozenBrush(ModuleColor(entry)));
             if (icon != null) iconHost.Content = icon;
 
-            row.Children.Add(iconHost);
+            var iconTile = new Border
+            {
+                Width = 34,
+                Height = 34,
+                CornerRadius = new CornerRadius(10),
+                Background = Palette.Control,
+                BorderBrush = Palette.Border,
+                BorderThickness = new Thickness(1),
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 0, 12, 0),
+                Opacity = entry.State.IsEnabled ? 1.0 : 0.5,
+                Child = iconHost,
+            };
+
+            row.Children.Add(iconTile);
 
             var text = new StackPanel { Opacity = entry.State.IsEnabled ? 1.0 : 0.55 };
 
             text.Children.Add(new TextBlock
             {
                 Text = entry.Module.Name,
-                Foreground = new SolidColorBrush(Color.FromRgb(0xED, 0xED, 0xED)),
-                FontSize = 12.5,
+                Foreground = Palette.Text,
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
             });
 
             if (!string.IsNullOrWhiteSpace(entry.Module.Description))
@@ -348,7 +394,7 @@ namespace RightDock
                 text.Children.Add(new TextBlock
                 {
                     Text = entry.Module.Description,
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x8C, 0x8C, 0x8C)),
+                    Foreground = Palette.TextMuted,
                     FontSize = 10.5,
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 3, 12, 0),
@@ -430,8 +476,8 @@ namespace RightDock
         {
             var panel = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF)),
+                Background = Palette.Window,
+                BorderBrush = Palette.Border,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(10, 9, 10, 9),
@@ -465,13 +511,13 @@ namespace RightDock
             iconLabel.Children.Add(new TextBlock
             {
                 Text = "Icon",
-                Foreground = new SolidColorBrush(Color.FromRgb(0xED, 0xED, 0xED)),
+                Foreground = Palette.Text,
                 FontSize = 11.5,
             });
             iconLabel.Children.Add(new TextBlock
             {
                 Text = string.IsNullOrWhiteSpace(entry.State.IconKey) ? "Module default" : "Custom glyph",
-                Foreground = new SolidColorBrush(Color.FromRgb(0x8C, 0x8C, 0x8C)),
+                Foreground = Palette.TextMuted,
                 FontSize = 10,
                 Margin = new Thickness(0, 1, 0, 0),
             });
@@ -515,7 +561,7 @@ namespace RightDock
             stack.Children.Add(new Border
             {
                 Height = 1,
-                Background = new SolidColorBrush(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)),
+                Background = Palette.Divider,
                 Margin = new Thickness(0, 9, 0, 9),
             });
 
@@ -525,7 +571,7 @@ namespace RightDock
             colorRow.Children.Add(new TextBlock
             {
                 Text = "Color",
-                Foreground = new SolidColorBrush(Color.FromRgb(0xED, 0xED, 0xED)),
+                Foreground = Palette.Text,
                 FontSize = 11.5,
                 VerticalAlignment = VerticalAlignment.Center,
             });
@@ -587,7 +633,7 @@ namespace RightDock
             stack.Children.Add(new Border
             {
                 Height = 1,
-                Background = new SolidColorBrush(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)),
+                Background = Palette.Divider,
                 Margin = new Thickness(0, 9, 0, 9),
             });
 
@@ -597,7 +643,7 @@ namespace RightDock
             sizeRow.Children.Add(new TextBlock
             {
                 Text = "Size",
-                Foreground = new SolidColorBrush(Color.FromRgb(0xED, 0xED, 0xED)),
+                Foreground = Palette.Text,
                 FontSize = 11.5,
                 VerticalAlignment = VerticalAlignment.Center,
             });
@@ -771,8 +817,8 @@ namespace RightDock
 
             NotificationStatus.Text = shown ? "Test notification sent." : "Notifications are disabled.";
             NotificationStatus.Foreground = new SolidColorBrush(shown
-                ? Color.FromRgb(0x63, 0xC1, 0x74)
-                : Color.FromRgb(0xFF, 0x8A, 0x8A));
+                ? Color.FromRgb(0x1F, 0xD8, 0xA0)
+                : Color.FromRgb(0xFF, 0x6B, 0x78));
             NotificationStatus.Visibility = Visibility.Visible;
         }
 
@@ -1023,8 +1069,8 @@ namespace RightDock
         {
             block.Text = text;
             block.Foreground = new SolidColorBrush(success
-                ? Color.FromRgb(0x63, 0xC1, 0x74)
-                : Color.FromRgb(0xFF, 0x8A, 0x8A));
+                ? Color.FromRgb(0x1F, 0xD8, 0xA0)
+                : Color.FromRgb(0xFF, 0x6B, 0x78));
             block.Visibility = Visibility.Visible;
         }
 

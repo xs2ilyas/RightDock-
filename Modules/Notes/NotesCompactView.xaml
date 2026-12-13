@@ -25,7 +25,7 @@
 
         <Grid Margin="1,14,0,4">
             <TextBlock Style="{StaticResource MdSectionTitle}" Text="RECENT NOTES" Margin="0"/>
-            <Button Style="{StaticResource MdGhostButton}" Content="Open dashboard" FontSize="10.5"
+            <Button Style="{StaticResource MdGhostButton}" Content="All notes  ›" FontSize="10.5"
                     HorizontalAlignment="Right" VerticalAlignment="Top" Click="Open_Click"/>
         </Grid>
 

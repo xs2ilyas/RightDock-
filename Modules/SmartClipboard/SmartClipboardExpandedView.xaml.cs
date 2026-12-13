@@ -21,11 +21,11 @@ namespace RightDock.Modules.SmartClipboard
             public override string ToString() => Name ?? string.Empty;
         }
 
-        private static readonly Brush TitleBrush = ModuleUtil.Brush("#EDEDED");
-        private static readonly Brush BodyBrush = ModuleUtil.Brush("#C8C8C8");
-        private static readonly Brush MetaBrush = ModuleUtil.Brush("#8C8C8C");
+        private static readonly Brush TitleBrush = ModuleUtil.Brush("#EEF1F6");
+        private static readonly Brush BodyBrush = ModuleUtil.Brush("#C3CAD6");
+        private static readonly Brush MetaBrush = ModuleUtil.Brush("#7D8798");
         private static readonly Brush DividerBrush = ModuleUtil.Brush("#1AFFFFFF");
-        private static readonly Brush AccentBrush = ModuleUtil.Brush("#9CC7E9");
+        private static readonly Brush AccentBrush = ModuleUtil.Brush("#1FD8A0");
 
         private readonly SmartClipboardModule _module;
         private readonly DispatcherTimer _statusTimer;
@@ -896,7 +896,7 @@ namespace RightDock.Modules.SmartClipboard
         private void ShowStatus(string text, bool error = false)
         {
             StatusText.Text = text ?? string.Empty;
-            StatusText.Foreground = error ? ModuleUtil.Brush("#FF9A9A") : AccentBrush;
+            StatusText.Foreground = error ? ModuleUtil.Brush("#FF6B78") : AccentBrush;
             StatusText.Visibility = Visibility.Visible;
 
             _statusTimer.Stop();
@@ -915,7 +915,7 @@ namespace RightDock.Modules.SmartClipboard
         private void ShowCategoryStatus(string text, bool error)
         {
             CategoryStatus.Text = text ?? string.Empty;
-            CategoryStatus.Foreground = error ? ModuleUtil.Brush("#FF9A9A") : AccentBrush;
+            CategoryStatus.Foreground = error ? ModuleUtil.Brush("#FF6B78") : AccentBrush;
             CategoryStatus.Visibility = Visibility.Visible;
 
             _statusTimer.Stop();

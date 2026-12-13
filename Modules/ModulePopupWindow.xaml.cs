@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -10,33 +11,45 @@ namespace RightDock.Modules
     public partial class ModulePopupWindow : Window
     {
         private readonly bool _expanded;
+        private readonly Action _expand;
         private FrameworkElement _anchor;
         private bool _closing;
 
-        internal ModulePopupWindow(string title, string iconKey, Brush iconBrush, bool expanded)
+        internal ModulePopupWindow(string title, string subtitle, string iconKey, Brush iconBrush, bool expanded,
+            Action expand = null)
         {
             InitializeComponent();
 
             _expanded = expanded;
+            _expand = expand;
             Title = title ?? "RightDock";
             TitleText.Text = title ?? "RightDock";
 
-            FrameworkElement icon = IconRepository.CreateIconElement(iconKey, 18, iconBrush);
+            if (!string.IsNullOrWhiteSpace(subtitle))
+            {
+                SubtitleText.Text = subtitle;
+                SubtitleText.Visibility = Visibility.Visible;
+            }
+
+            FrameworkElement icon = IconRepository.CreateIconElement(iconKey, 17, iconBrush);
             if (icon != null) IconHost.Content = icon;
+
+            ExpandButton.Visibility = !expanded && expand != null ? Visibility.Visible : Visibility.Collapsed;
 
             if (expanded)
             {
-                Width = 980;
-                Height = 680;
+                Width = 1010;
+                Height = 700;
                 SizeToContent = SizeToContent.Manual;
                 ContentScroll.MaxHeight = double.PositiveInfinity;
+                HeaderBar.Cursor = Cursors.SizeAll;
             }
             else
             {
-                Width = 320;
+                Width = 344;
                 SizeToContent = SizeToContent.Height;
-                MaxHeight = 640;
-                ContentScroll.MaxHeight = 520;
+                MaxHeight = 680;
+                ContentScroll.MaxHeight = 560;
             }
 
             Deactivated += OnDeactivated;
@@ -173,6 +186,41 @@ namespace RightDock.Modules
         private void Close_Click(object sender, RoutedEventArgs e)
         {
             Close();
+        }
+
+        private void Expand_Click(object sender, RoutedEventArgs e)
+        {
+            Action expand = _expand;
+            Close();
+            expand?.Invoke();
+        }
+
+        private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (!_expanded || e.ChangedButton != MouseButton.Left) return;
+            if (e.OriginalSource is DependencyObject source && FindButton(source) != null) return;
+
+            try
+            {
+                DragMove();
+            }
+            catch (InvalidOperationException)
+            {
+                // DragMove throws when the mouse button was already released.
+            }
+        }
+
+        private static Button FindButton(DependencyObject element)
+        {
+            while (element != null && !(element is Window))
+            {
+                if (element is Button button) return button;
+                element = element is Visual || element is System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(element)
+                    : LogicalTreeHelper.GetParent(element);
+            }
+
+            return null;
         }
     }
 }

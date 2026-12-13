@@ -12,9 +12,9 @@ namespace RightDock.Modules.Reminders
 {
     public partial class RemindersCompactView : UserControl
     {
-        private static readonly Brush RowTitleBrush = ModuleUtil.Brush("#EDEDED");
-        private static readonly Brush RowMetaBrush = ModuleUtil.Brush("#8C8C8C");
-        private static readonly Brush OverdueBrush = ModuleUtil.Brush("#EF8080");
+        private static readonly Brush RowTitleBrush = ModuleUtil.Brush("#EEF1F6");
+        private static readonly Brush RowMetaBrush = ModuleUtil.Brush("#7D8798");
+        private static readonly Brush OverdueBrush = ModuleUtil.Brush("#FF6B78");
         private static readonly Brush DividerBrush = ModuleUtil.Brush("#1AFFFFFF");
 
         private readonly RemindersModule _module;

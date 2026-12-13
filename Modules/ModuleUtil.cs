@@ -179,9 +179,9 @@ namespace RightDock.Modules
         {
             switch (priority)
             {
-                case 3: return Brush("#EF8080");
-                case 1: return Brush("#9A9A9A");
-                default: return Brush("#9CC7E9");
+                case 3: return Brush("#FF6B78");
+                case 1: return Brush("#8B95A7");
+                default: return Brush("#1FD8A0");
             }
         }
 

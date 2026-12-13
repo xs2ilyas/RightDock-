@@ -86,7 +86,7 @@ namespace RightDock.Modules.QuickTools
 
         public override string Description => "Three tools: quick note capture, guided breathing, and screen-break reminders.";
 
-        public override string IconKey => "lucide:sparkles";
+        public override string IconKey => "lucide:wrench";
 
         internal IReadOnlyList<BreathingPattern> Patterns => PatternList;
 

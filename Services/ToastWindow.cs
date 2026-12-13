@@ -77,16 +77,16 @@ namespace RightDock.Services
 
         private FrameworkElement BuildCard(string title, string message)
         {
-            var icon = IconRepository.CreateIconElement("lucide:bell", 18,
-                CreateFrozenBrush(Color.FromRgb(0xD6, 0xD6, 0xD6)));
+            var icon = IconRepository.CreateIconElement("lucide:bell", 16,
+                CreateFrozenBrush(Color.FromRgb(0x1F, 0xD8, 0xA0)));
 
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
 
             text.Children.Add(new TextBlock
             {
                 Text = string.IsNullOrWhiteSpace(title) ? "RightDock" : title,
-                Foreground = CreateFrozenBrush(Color.FromRgb(0xF2, 0xF2, 0xF2)),
-                FontSize = 12.5,
+                Foreground = CreateFrozenBrush(Color.FromRgb(0xEE, 0xF1, 0xF6)),
+                FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             });
@@ -96,7 +96,7 @@ namespace RightDock.Services
                 text.Children.Add(new TextBlock
                 {
                     Text = message,
-                    Foreground = CreateFrozenBrush(Color.FromRgb(0xB9, 0xB9, 0xB9)),
+                    Foreground = CreateFrozenBrush(Color.FromRgb(0xB4, 0xBD, 0xCB)),
                     FontSize = 11.5,
                     TextWrapping = TextWrapping.Wrap,
                     LineHeight = 16,
@@ -106,18 +106,30 @@ namespace RightDock.Services
 
             var close = new Button
             {
-                Content = "\u2715",
-                Width = 22,
-                Height = 22,
-                FontSize = 10,
-                Foreground = CreateFrozenBrush(Color.FromRgb(0x8E, 0x8E, 0x8E)),
+                Content = new TextBlock
+                {
+                    Text = "\uE711",
+                    FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+                    FontSize = 10,
+                    Foreground = CreateFrozenBrush(Color.FromRgb(0x7D, 0x87, 0x98)),
+                },
+                Width = 24,
+                Height = 24,
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 VerticalAlignment = VerticalAlignment.Top,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Focusable = false,
+                ToolTip = "Dismiss",
             };
+
+            if (Application.Current?.TryFindResource("MdIconButton") is Style iconButton)
+            {
+                close.Style = iconButton;
+                close.Width = 24;
+                close.Height = 24;
+            }
             close.Click += (_, __) => BeginClose();
 
             var grid = new Grid();
@@ -127,10 +139,20 @@ namespace RightDock.Services
 
             if (icon != null)
             {
-                icon.Margin = new Thickness(0, 2, 11, 0);
-                icon.VerticalAlignment = VerticalAlignment.Top;
-                Grid.SetColumn(icon, 0);
-                grid.Children.Add(icon);
+                icon.HorizontalAlignment = HorizontalAlignment.Center;
+                icon.VerticalAlignment = VerticalAlignment.Center;
+                var tile = new Border
+                {
+                    Width = 34,
+                    Height = 34,
+                    CornerRadius = new CornerRadius(10),
+                    Background = CreateFrozenBrush(Color.FromArgb(0x24, 0x1F, 0xD8, 0xA0)),
+                    Margin = new Thickness(0, 0, 12, 0),
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Child = icon,
+                };
+                Grid.SetColumn(tile, 0);
+                grid.Children.Add(tile);
             }
 
             Grid.SetColumn(text, 1);
@@ -142,18 +164,18 @@ namespace RightDock.Services
             var card = new Border
             {
                 Margin = new Thickness(14),
-                Padding = new Thickness(14, 12, 10, 12),
-                CornerRadius = new CornerRadius(12),
-                Background = CreateFrozenBrush(Color.FromArgb(0xF5, 0x24, 0x24, 0x26)),
-                BorderBrush = CreateFrozenBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
+                Padding = new Thickness(12, 12, 8, 12),
+                CornerRadius = new CornerRadius(14),
+                Background = CreateFrozenBrush(Color.FromArgb(0xFA, 0x15, 0x1A, 0x23)),
+                BorderBrush = CreateFrozenBrush(Color.FromRgb(0x2A, 0x33, 0x40)),
                 BorderThickness = new Thickness(1),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 Child = grid,
                 Effect = new DropShadowEffect
                 {
-                    BlurRadius = 18,
-                    ShadowDepth = 3,
-                    Opacity = 0.45,
+                    BlurRadius = 22,
+                    ShadowDepth = 4,
+                    Opacity = 0.5,
                     Color = Colors.Black,
                 },
             };

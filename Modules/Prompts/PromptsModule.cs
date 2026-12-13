@@ -18,7 +18,9 @@ namespace RightDock.Modules.Prompts
 
         public override string Description => "Save reusable prompts and copy them to the clipboard in one click.";
 
-        public override string IconKey => "lucide:wand-sparkles";
+        public override string IconKey => "lucide:sparkles";
+
+        public override bool HasExpandedView => false;
 
         public override void Initialize(ModuleContext context)
         {

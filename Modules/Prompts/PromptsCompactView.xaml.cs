@@ -14,9 +14,9 @@ namespace RightDock.Modules.Prompts
 {
     public partial class PromptsCompactView : UserControl
     {
-        private static readonly Brush RowTitleBrush = ModuleUtil.Brush("#EDEDED");
-        private static readonly Brush RowBodyBrush = ModuleUtil.Brush("#C4C4C4");
-        private static readonly Brush RowMetaBrush = ModuleUtil.Brush("#8C8C8C");
+        private static readonly Brush RowTitleBrush = ModuleUtil.Brush("#EEF1F6");
+        private static readonly Brush RowBodyBrush = ModuleUtil.Brush("#C3CAD6");
+        private static readonly Brush RowMetaBrush = ModuleUtil.Brush("#7D8798");
         private static readonly Brush DividerBrush = ModuleUtil.Brush("#1AFFFFFF");
 
         private readonly PromptsModule _module;
@@ -303,8 +303,8 @@ namespace RightDock.Modules.Prompts
         {
             StatusText.Text = text;
             StatusText.Foreground = error
-                ? ModuleUtil.Brush("#FF9A9A")
-                : ModuleUtil.Brush("#9CC7E9");
+                ? ModuleUtil.Brush("#FF6B78")
+                : ModuleUtil.Brush("#1FD8A0");
             StatusText.Visibility = Visibility.Visible;
 
             _statusTimer.Stop();

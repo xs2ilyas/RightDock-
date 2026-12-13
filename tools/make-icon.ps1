@@ -23,25 +23,25 @@ function New-RoundedPath([float]$x, [float]$y, [float]$width, [float]$height, [f
 }
 
 $bodyPath = New-RoundedPath 20 20 216 216 48
-$bodyBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 28, 28, 28))
+$bodyBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 21, 26, 35))
 $graphics.FillPath($bodyBrush, $bodyPath)
 
-$borderPen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(90, 255, 255, 255)), 3
+$borderPen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(110, 31, 216, 160)), 4
 $graphics.DrawPath($borderPen, $bodyPath)
 
 $dockPath = New-RoundedPath 168 44 44 168 14
-$dockBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 46, 46, 46))
+$dockBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 32, 39, 51))
 $graphics.FillPath($dockBrush, $dockPath)
 
-$dockPen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(80, 255, 255, 255)), 2
+$dockPen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(90, 255, 255, 255)), 2
 $graphics.DrawPath($dockPen, $dockPath)
 
-$iconBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 235, 235, 235))
+$iconBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 201, 209, 221))
 foreach ($top in 64, 104, 144, 184) {
     $graphics.FillEllipse($iconBrush, 181, $top, 18, 10)
 }
 
-$accentBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 92, 176, 242))
+$accentBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 31, 216, 160))
 $graphics.FillEllipse($accentBrush, 181, 184, 18, 10)
 
 $graphics.Dispose()

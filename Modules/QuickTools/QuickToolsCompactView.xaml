@@ -37,7 +37,7 @@
                 <Grid>
                     <StackPanel>
                         <TextBlock x:Name="PhaseText" Text="Ready" FontSize="22" FontWeight="SemiBold"
-                                   Foreground="#F5F5F5" AutomationProperties.AutomationId="BreathePhaseText"/>
+                                   Foreground="#EEF1F6" AutomationProperties.AutomationId="BreathePhaseText"/>
                         <TextBlock x:Name="BreathMetaText" Style="{StaticResource MdCaption}"
                                    Text="Pick a pattern and start."
                                    AutomationProperties.AutomationId="BreatheCountdown"/>
@@ -89,7 +89,7 @@
             <StackPanel>
                 <Grid>
                     <StackPanel>
-                        <TextBlock Text="Break reminders" FontSize="12" Foreground="#EDEDED"/>
+                        <TextBlock Text="Break reminders" FontSize="12" Foreground="#EEF1F6"/>
                         <TextBlock x:Name="NextBreakText" Style="{StaticResource MdCaption}" Text="Off"
                                    AutomationProperties.AutomationId="ScreenBreakNextText"/>
                     </StackPanel>
