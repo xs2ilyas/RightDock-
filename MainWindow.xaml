@@ -24,22 +24,7 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Brand mark -->
-            <Border Grid.Row="0" Width="30" Height="30" CornerRadius="9" Margin="0,12,0,6"
-                    HorizontalAlignment="Center" ToolTip="Right Dock" ToolTipService.Placement="Left">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Offset="0" Color="#2BE3AE"/>
-                        <GradientStop Offset="1" Color="#14B386"/>
-                    </LinearGradientBrush>
-                </Border.Background>
-                <Grid>
-                    <Ellipse Width="16" Height="16" Stroke="{StaticResource Rd.OnAccent}" StrokeThickness="2.4"/>
-                    <Ellipse Width="5" Height="5" Fill="{StaticResource Rd.OnAccent}"/>
-                </Grid>
-            </Border>
-
-            <ScrollViewer Grid.Row="1" Margin="0,6,0,0"
+            <ScrollViewer Grid.Row="1" Margin="0,12,0,0"
                           VerticalScrollBarVisibility="Hidden"
                           HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>

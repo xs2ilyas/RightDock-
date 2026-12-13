@@ -4,7 +4,7 @@ A native, single-process productivity dock for the right edge of Windows. Right 
 
 Built with WPF on **.NET 10 (LTS)** — free and open to build, no WebView, no Electron, no background services, no network calls.
 
-> Current release: **2.0.0** — a redesigned navy-and-mint interface, a rebuilt Focus timer with a full panel, a compact bar, break cycles and a ringtone that rings three times, eight modules (Dashboard, Focus, Tasks, Reminders, Notes, Quick Tools, Prompts, Smart Clipboard), local SQLite storage, a system tray icon, and reliable return from fullscreen apps.
+> Current release: **2.1.0** — a redesigned navy-and-mint interface, a rebuilt Focus timer with a full panel, a slim compact bar, a modern or digital-watch clock in your colour, break cycles and a ringtone that rings three times, eight modules (Dashboard, Focus, Tasks, Reminders, Notes, Quick Tools, Prompts, Smart Clipboard), local SQLite storage, a system tray icon, and reliable return from fullscreen apps.
 
 ## Highlights
 
@@ -17,8 +17,8 @@ Built with WPF on **.NET 10 (LTS)** — free and open to build, no WebView, no E
 - **One consistent design** — a shared design system (`Modules/ModuleTheme.xaml` + `Modules/Palette.cs`) gives every window the same navy surfaces, mint accent, rounded cards, toggles, chips, inputs and slim scrollbars.
 - **Smart Clipboard** — every copied text lands in a persistent history with search, pins, copy-back, per-item delete and clear-all, plus a snippet library with categories and tags. **Type** sends any entry into the last focused app character by character with a human-like rhythm (Unicode key events, never paste), with pause/resume, stop and an Escape safety net. A Ctrl + Win chord — or a configurable alternative — opens the floating panel from anywhere.
 - **Saved prompts** — the Prompts module keeps reusable prompt text in SQLite. One popup lists everything saved with **Copy**, **Edit** and **Delete** per prompt; Copy puts the exact text on the clipboard, ready for any chat, editor or terminal.
-- **Focus timer** — a dedicated window with a large progress ring, stop / play-pause / skip controls, a settings side panel (focus length, break length, ringtone, auto-start break, auto-start focus, start with Windows), keep-on-top pin, and a one-click **compact bar** that shows the phase, the countdown and a play button. Focus and break alternate automatically; the window keeps its place next to the dock and remembers where you drag it.
-- **System tray icon** — the Right Dock icon sits in the notification area. Left-click brings the dock back; the right-click menu keeps the dock visible, minimizes it to the tray (releasing the reserved work area), restarts it, or exits cleanly.
+- **Focus timer** — a dedicated window with a large progress ring, stop / play-pause / skip controls, a settings side panel (focus length, break length, ringtone, clock font, time colour, auto-start break, auto-start focus, start with Windows), keep-on-top pin, and a one-click **compact bar** (about 160 × 40) with a play button wrapped in a progress ring, the countdown, pin and close. The clock can use the modern font or an old **digital-watch** seven-segment face, in any of eight colours or a custom one. Focus and break alternate automatically; the window keeps its place next to the dock and remembers where you drag it.
+- **System tray icon** — the green Right Dock mark sits in the notification area. Left-click brings the dock back; the right-click menu keeps the dock visible, minimizes it to the tray (releasing the reserved work area), restarts it, or exits cleanly.
 - **In-app notices** — focus, break and reminder events raise a clickable card in the bottom-right corner. No Windows notification registration is required.
 - **Ringtones** — the end of every focus session and break rings **three times** with the ringtone you pick: 15 tones synthesized on the device, the alarm and ring sounds that ship with Windows, or your own WAV/MP3/WMA/M4A/AAC file. Reminders ring once with their own tone.
 - **Local-first data** — SQLite with WAL and versioned migrations, backup/restore as a zip archive, and a restart-safe staged restore. Nothing leaves the machine.
@@ -73,7 +73,7 @@ The script writes `publish\` and `dist\RightDock-<version>-win-x64.zip`. Add `-S
 - **Open a module** — left-click its icon; the compact view opens beside the dock, and the expand button in its header opens the full window. Clicking a notice opens the related module.
 - **Prompts** — click the sparkles icon to list saved prompts. **+ New** saves a title and prompt text; **Copy** puts the prompt body on the clipboard; **Edit** reopens the prompt; **Delete** asks for a second confirming click. The list survives restarts.
 - **Smart Clipboard** — click the clipboard icon, or press **Ctrl + Win** (configurable in its settings) from any app, to open the floating panel beside the pointer. History lists copied text newest first with **Copy**, **Type**, **Save** (as a snippet), **Pin** and a two-click **Delete**; **Clear all** needs a confirming click. **Type** sends an entry into the last focused app with a 1–5 s countdown and a pausable, stoppable status pill; Escape also stops. **Full manager** opens the History, Snippets and Settings tabs, where the snippet editor, categories, tags, search and typing options live.
-- **Focus timer** — click the clock icon to open the timer next to the dock. **Play** starts or pauses, **Stop** ends the session (sessions under a minute are not recorded), **Skip** jumps to the break or back to focus. The gear opens the settings side panel; the pin keeps the window on top; the minimize button switches to the compact bar (double-click it, or click its logo, to expand again). Drag either view by its body. Esc hides the window and Space toggles play/pause. **History ›** opens the full view with the 7-day chart, linked task and session history.
+- **Focus timer** — click the clock icon to open the timer next to the dock. **Play** starts or pauses, **Stop** ends the session (sessions under a minute are not recorded), **Skip** jumps to the break or back to focus. The gear opens the settings side panel, where **Clock font** switches between Modern and Digital watch and **Time color** offers eight swatches plus **+** for any colour. The pin keeps the window on top; the minimize button switches to the compact bar (double-click the bar, or click the dock's clock icon, to expand again). Drag either view by its body. Esc hides the window and Space toggles play/pause. **History ›** opens the full view with the 7-day chart, linked task and session history.
 - **Tray icon** — left-click the Right Dock icon in the notification area to bring the dock back. Right-click for **Open Right Dock**, **Minimize to tray** (releases the reserved work area until restored), **Restart Right Dock** and **Exit Right Dock**.
 - **Auto-hide** — hover the right edge of the screen to reveal the dock. Turn it off in Settings → General if you prefer it always visible.
 - **Settings** — click the gear. Six pages: **General** (auto-hide), **Appearance** (icon color presets, rainbow swatch, native color picker, icon size), **Modules** (enable/hide, per-module icon), **Notifications** (notices plus the focus & break ringtone and the reminder sound), **Data** (database info, backup, restore, integrity check) and **Startup** (run at Windows sign-in).
@@ -97,7 +97,7 @@ All data stays under `%APPDATA%\RightDock`:
 | --- | --- |
 | `rightdock.db` | SQLite database (WAL mode) with all module data |
 | `pins.json` | Pinned shortcuts and their icons |
-| `settings.json` | Auto-hide, icon color and size, notifications, ringtones, focus/break lengths, auto-start options, timer window position and pin |
+| `settings.json` | Auto-hide, icon color and size, notifications, ringtones, focus/break lengths, auto-start options, clock font and colour, timer window position and pin |
 | `icons\` | Optional custom SVG icons |
 | `backups\` | Zip backups and pre-restore safety copies |
 | `logs\` | Append-only UTC logs, rotated at 1 MB |
@@ -176,7 +176,7 @@ A 27-cycle UI stress run across all modules plateaued at roughly 111 MB private 
 | `tools\watch-toast.ps1` | Wait for a toast window, capture it, optionally click it. |
 | `tools\close-dock.ps1` | Gracefully close a running instance. |
 | `tools\simulate-fullscreen.ps1` | Post the AppBar fullscreen notification (`-State on\|off`) to test dock suppression without a video player. |
-| `tools\make-icon.ps1`, `tools\gen-icons.js` | Regenerate the application icon and the built-in icon catalog. |
+| `tools\make-icon.ps1`, `tools\make-tray-icon.ps1`, `tools\gen-icons.js` | Regenerate the application icon, the green tray icon and the built-in icon catalog. |
 
 ## Version history
 
@@ -199,6 +199,7 @@ A 27-cycle UI stress run across all modules plateaued at roughly 111 MB private 
 | 1.13.0 | Prompts module: save, copy, edit and delete reusable prompt text |
 | 1.14.0 | Smart Clipboard: clipboard history, snippets, human-like Unicode typing, Ctrl + Win panel |
 | 2.0.0 | .NET 10, full visual redesign, new Focus timer with compact bar and 3× ringtones, six modules retired |
+| 2.1.0 | Green tray icon, cleaner dock top, half-size compact timer, digital-watch clock font and time colour |
 
 ## Known limitations
 

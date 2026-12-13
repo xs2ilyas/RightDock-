@@ -383,6 +383,12 @@ namespace RightDock.Tests
                 Ringtones.Options(key).Any(option => option.Key == key && option.Group == RingtoneGroup.Custom));
             Check("missing custom file is invalid", !Ringtones.IsValid(Ringtones.FileKey(custom + ".missing")));
 
+            Check("clock color accepts #RRGGBB", AppSettings.IsHexColor("#1FD8A0"));
+            Check("clock color rejects names", !AppSettings.IsHexColor("green"));
+            Check("clock color rejects short hex", !AppSettings.IsHexColor("#FFF"));
+            Check("clock color rejects alpha hex", !AppSettings.IsHexColor("#FF1FD8A0"));
+            Check("clock color rejects empty", !AppSettings.IsHexColor(null));
+
             double seconds = SoundService.WavDuration(custom);
             Check("wav duration matches synth length",
                 Math.Abs(seconds - BellSynth.DurationOf(Ringtones.DefaultFocus)) < 0.1,

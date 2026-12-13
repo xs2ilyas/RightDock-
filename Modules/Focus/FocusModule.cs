@@ -284,6 +284,25 @@ namespace RightDock.Modules.Focus
             SaveSettings();
         }
 
+        internal void SetClockFont(string font)
+        {
+            if (Settings == null) return;
+            string value = font == AppSettings.ClockFontDigital ? AppSettings.ClockFontDigital : AppSettings.ClockFontModern;
+            if (Settings.FocusClockFont == value) return;
+            Settings.FocusClockFont = value;
+            SaveSettings();
+            RaiseChanged();
+        }
+
+        internal void SetClockColor(string color)
+        {
+            if (Settings == null || !AppSettings.IsHexColor(color)) return;
+            if (string.Equals(Settings.FocusClockColor, color, StringComparison.OrdinalIgnoreCase)) return;
+            Settings.FocusClockColor = color.ToUpperInvariant();
+            SaveSettings();
+            RaiseChanged();
+        }
+
         internal void SaveSettings()
         {
             if (Settings != null) SettingsStore.Save(Settings);

@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using RightDock.Services;
 
@@ -20,6 +21,25 @@ namespace RightDock.Modules.Focus
 
         private static readonly Brush FocusRingBrush = Palette.Accent;
         private static readonly Brush BreakRingBrush = Palette.Info;
+
+        /// <summary>Time colours offered as swatches; the first is the default.</summary>
+        private static readonly (string Hex, string Name)[] ClockColors =
+        {
+            (AppSettings.DefaultClockColor, "White"),
+            ("#1FD8A0", "Mint"),
+            ("#6CB2FF", "Sky blue"),
+            ("#B197F5", "Lilac"),
+            ("#F28CB8", "Rose"),
+            ("#FF6B78", "Coral"),
+            ("#F5B455", "Amber"),
+            ("#B8F05A", "LCD green"),
+        };
+
+        private string _appliedFont;
+        private string _appliedColor;
+        private Brush _clockBrush = Palette.Text;
+        private Button _customSwatch;
+        private bool _applyingClock;
 
         private readonly FocusModule _module;
         private readonly AppSettings _settings;
@@ -39,7 +59,17 @@ namespace RightDock.Modules.Focus
             FocusTimeIcon.Content = IconRepository.CreateIconElement("lucide:clock", 18, Palette.TextSecondary);
             BreakTimeIcon.Content = IconRepository.CreateIconElement("lucide:coffee", 18, Palette.TextSecondary);
             RingtoneIcon.Content = IconRepository.CreateIconElement("lucide:bell", 18, Palette.TextSecondary);
+            ClockFontIcon.Content = new TextBlock
+            {
+                Text = "\uE8D2",
+                FontFamily = (FontFamily)FindResource("Rd.Icons"),
+                FontSize = 16,
+                Foreground = Palette.TextSecondary,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            ClockColorIcon.Content = IconRepository.CreateIconElement("lucide:palette", 18, Palette.TextSecondary);
 
+            BuildColorSwatches();
             BuildDurationCombos();
             BuildRingtoneCombo();
             SyncSettings();
@@ -197,12 +227,17 @@ namespace RightDock.Modules.Focus
                 : _module.IsPaused ? phase + " · paused"
                 : phase;
 
+            ApplyClockStyle();
+
             PhaseText.Text = phaseLabel;
             TimeText.Text = clock;
+            TimeDigits.Text = clock;
             OfText.Text = "of " + ModuleUtil.FormatClock(_module.PlannedSeconds);
             OfText.Visibility = ringing ? Visibility.Collapsed : Visibility.Visible;
             SilenceButton.Visibility = ringing ? Visibility.Visible : Visibility.Collapsed;
-            TimeText.Opacity = _module.IsPaused ? 0.7 : 1;
+            double timeOpacity = _module.IsPaused ? 0.7 : 1;
+            TimeText.Opacity = timeOpacity;
+            TimeDigits.Opacity = timeOpacity;
 
             Brush ringBrush = isBreak ? BreakRingBrush : FocusRingBrush;
             Ring.RingBrush = ringBrush;
@@ -219,13 +254,15 @@ namespace RightDock.Modules.Focus
             SkipButton.ToolTip = isBreak ? "Skip to focus" : "Skip to break";
             StopButton.IsEnabled = _module.IsActive || isBreak || ringing;
 
-            CompactPhaseText.Text = phaseLabel;
             CompactTimeText.Text = clock;
+            CompactTimeDigits.Text = clock;
+            CompactTimeText.Opacity = timeOpacity;
+            CompactTimeDigits.Opacity = timeOpacity;
             CompactPlayIcon.Visibility = PlayIcon.Visibility;
             CompactPauseIcon.Visibility = PauseIcon.Visibility;
-            CompactPlayButton.ToolTip = playName;
-            CompactProgress.Background = ringBrush;
-            CompactProgress.Width = Math.Max(0, (CompactPanel.Width - 36) * (1 - _module.RemainingFraction));
+            CompactPlayButton.ToolTip = phaseLabel + " · " + playName;
+            AutomationProperties.SetName(CompactPlayButton, playName);
+            CompactRing.RingBrush = ringBrush;
 
             FocusStatsSummary();
 
@@ -265,12 +302,170 @@ namespace RightDock.Modules.Focus
                     FillBehavior = FillBehavior.HoldEnd,
                 };
                 Ring.BeginAnimation(ProgressRing.ValueProperty, animation);
+                CompactRing.BeginAnimation(ProgressRing.ValueProperty, animation);
             }
             else
             {
                 Ring.BeginAnimation(ProgressRing.ValueProperty, null);
                 Ring.Value = fraction;
+                CompactRing.BeginAnimation(ProgressRing.ValueProperty, null);
+                CompactRing.Value = fraction;
             }
+        }
+
+        // ---- Clock font and colour ----------------------------------------------------------
+
+        private void ApplyClockStyle()
+        {
+            string font = _settings?.FocusClockFont == AppSettings.ClockFontDigital
+                ? AppSettings.ClockFontDigital
+                : AppSettings.ClockFontModern;
+            string color = AppSettings.IsHexColor(_settings?.FocusClockColor)
+                ? _settings.FocusClockColor.ToUpperInvariant()
+                : AppSettings.DefaultClockColor;
+
+            if (font == _appliedFont && color == _appliedColor) return;
+            _appliedFont = font;
+            _appliedColor = color;
+
+            _clockBrush = ModuleUtil.Brush(color);
+            bool digital = font == AppSettings.ClockFontDigital;
+
+            TimeText.Visibility = digital ? Visibility.Collapsed : Visibility.Visible;
+            TimeDigits.Visibility = digital ? Visibility.Visible : Visibility.Collapsed;
+            CompactTimeText.Visibility = TimeText.Visibility;
+            CompactTimeDigits.Visibility = TimeDigits.Visibility;
+
+            TimeText.Foreground = _clockBrush;
+            TimeDigits.Foreground = _clockBrush;
+            CompactTimeText.Foreground = _clockBrush;
+            CompactTimeDigits.Foreground = _clockBrush;
+            ModernFontSample.Foreground = _clockBrush;
+            DigitalFontSample.Foreground = _clockBrush;
+
+            SetFontOptions(digital);
+            UpdateSwatchSelection();
+        }
+
+        private void BuildColorSwatches()
+        {
+            ColorSwatches.Children.Clear();
+
+            foreach ((string hex, string name) in ClockColors)
+            {
+                var swatch = new Button
+                {
+                    Style = (Style)FindResource("Swatch"),
+                    Background = ModuleUtil.Brush(hex),
+                    ToolTip = name,
+                    Tag = null,
+                };
+                AutomationProperties.SetName(swatch, name + " time color");
+                swatch.Click += (_, __) => _module.SetClockColor(hex);
+                ColorSwatches.Children.Add(swatch);
+            }
+
+            _customSwatch = new Button
+            {
+                Style = (Style)FindResource("Swatch"),
+                Background = Palette.Control,
+                ToolTip = "Custom color…",
+                Margin = new Thickness(0),
+                Content = new TextBlock
+                {
+                    Text = "\uE710",
+                    FontFamily = (FontFamily)FindResource("Rd.Icons"),
+                    FontSize = 9,
+                    Foreground = Palette.Text,
+                    IsHitTestVisible = false,
+                },
+            };
+            AutomationProperties.SetName(_customSwatch, "Custom time color");
+            _customSwatch.Click += (_, __) => PickCustomColor();
+            ColorSwatches.Children.Add(_customSwatch);
+        }
+
+        private void UpdateSwatchSelection()
+        {
+            bool preset = false;
+            for (int i = 0; i < ClockColors.Length && i < ColorSwatches.Children.Count; i++)
+            {
+                bool selected = string.Equals(ClockColors[i].Hex, _appliedColor, StringComparison.OrdinalIgnoreCase);
+                preset |= selected;
+                ((Button)ColorSwatches.Children[i]).Tag = selected ? "on" : null;
+            }
+
+            if (_customSwatch == null) return;
+            _customSwatch.Tag = preset ? null : "on";
+            _customSwatch.Background = preset ? Palette.Control : _clockBrush;
+            if (_customSwatch.Content is TextBlock plus)
+            {
+                plus.Visibility = preset ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
+        private void PickCustomColor()
+        {
+            Color current = ((SolidColorBrush)_clockBrush).Color;
+            using (var dialog = new System.Windows.Forms.ColorDialog
+            {
+                FullOpen = true,
+                Color = System.Drawing.Color.FromArgb(current.R, current.G, current.B),
+            })
+            {
+                bool wasTopmost = Topmost;
+                Topmost = false;
+                try
+                {
+                    var owner = new OwnerWindow(new WindowInteropHelper(this).Handle);
+                    if (dialog.ShowDialog(owner) != System.Windows.Forms.DialogResult.OK) return;
+                }
+                finally
+                {
+                    Topmost = wasTopmost;
+                }
+
+                System.Drawing.Color picked = dialog.Color;
+                _module.SetClockColor("#" + picked.R.ToString("X2") + picked.G.ToString("X2") + picked.B.ToString("X2"));
+            }
+        }
+
+        private void SetFontOptions(bool digital)
+        {
+            _applyingClock = true;
+            try
+            {
+                ModernFontOption.IsChecked = !digital;
+                DigitalFontOption.IsChecked = digital;
+            }
+            finally
+            {
+                _applyingClock = false;
+            }
+        }
+
+        private void FontOption_Checked(object sender, RoutedEventArgs e)
+        {
+            if (_applyingClock || _module == null) return;
+            _module.SetClockFont(sender == DigitalFontOption ? AppSettings.ClockFontDigital : AppSettings.ClockFontModern);
+        }
+
+        private void FontOption_Unchecked(object sender, RoutedEventArgs e)
+        {
+            if (_applyingClock) return;
+
+            // One option always stays selected: clicking the current choice keeps it.
+            Dispatcher.BeginInvoke(new Action(() => SetFontOptions(_appliedFont == AppSettings.ClockFontDigital)));
+        }
+
+        private sealed class OwnerWindow : System.Windows.Forms.IWin32Window
+        {
+            internal OwnerWindow(IntPtr handle)
+            {
+                Handle = handle;
+            }
+
+            public IntPtr Handle { get; }
         }
 
         // ---- Settings panel ----------------------------------------------------------------
@@ -485,11 +680,6 @@ namespace RightDock.Modules.Focus
         private void Minimize_Click(object sender, RoutedEventArgs e)
         {
             SetCompact(true);
-        }
-
-        private void Expand_Click(object sender, RoutedEventArgs e)
-        {
-            SetCompact(false);
         }
 
         private void Close_Click(object sender, RoutedEventArgs e)

@@ -4,7 +4,7 @@
 ; (or publish with -SelfContained to bundle it).
 
 #define MyAppName "Right Dock"
-#define MyAppVersion "2.0.0"
+#define MyAppVersion "2.1.0"
 #define MyAppPublisher "RightDock"
 #define MyAppExeName "RightDock.exe"
 

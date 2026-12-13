@@ -16,6 +16,28 @@ picker, settings popup) are described in `IMPLEMENTATION_PROGRESS.md`.
 
 ---
 
+## [2.1.0] — 2026-12-13 — Tray mark, slimmer compact timer, clock styles
+
+### Added
+- **Clock font** setting in the Focus settings panel: **Modern** (Segoe UI Variable) or
+  **Digital watch** — a slanted seven-segment face with faint unlit segments, drawn by
+  `Modules/Focus/SegmentClock.cs` (no font file needed). Applies to the full panel and the
+  compact bar; saved as `FocusClockFont`.
+- **Time color** setting: eight swatches (white, mint, sky blue, lilac, rose, coral, amber,
+  LCD green) plus **+** for any colour through the Windows colour picker; saved as
+  `FocusClockColor`.
+- `tools/make-tray-icon.ps1` and `Resources/TrayIcon.ico` (embedded resource).
+
+### Changed
+- **System tray icon** is now the green Right Dock mark (mint tile, dark ring and dot),
+  drawn separately at 16–48 px so it stays crisp.
+- The green mark was removed from the top of the dock; modules now start at the top.
+- **Compact focus bar** is about half its previous size (≈160 × 40 instead of 304 × 68):
+  a play/pause button wrapped in a live progress ring (mint for focus, blue for break),
+  the countdown, a pin and a close button. Double-click the bar to open the full timer.
+
+---
+
 ## [2.0.0] — 2026-12-13 — .NET 10, redesign and a new Focus timer
 
 ### Changed

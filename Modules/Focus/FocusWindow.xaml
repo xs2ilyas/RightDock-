@@ -109,6 +109,121 @@
             </Setter>
         </Style>
 
+        <!-- Small round button for the compact bar (pin, close); Tag = on lights it -->
+        <Style x:Key="MiniButton" TargetType="Button">
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource Rd.TextMuted}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Ellipse x:Name="Bg" Fill="{TemplateBinding Background}"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Fill" Value="{StaticResource Rd.Hover}"/>
+                                <Setter Property="Foreground" Value="{StaticResource Rd.Text}"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="on">
+                                <Setter TargetName="Bg" Property="Fill" Value="{StaticResource Rd.AccentSoft}"/>
+                                <Setter Property="Foreground" Value="{StaticResource Rd.Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Compact play button: a dark disc that hosts the progress ring -->
+        <Style x:Key="RingButton" TargetType="Button">
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Background" Value="{StaticResource Rd.Field}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Ellipse x:Name="Bg" Fill="{TemplateBinding Background}"/>
+                            <ContentPresenter/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Fill" Value="{StaticResource Rd.ControlHover}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Clock font choice tile (checked = selected) -->
+        <Style x:Key="FontOption" TargetType="ToggleButton">
+            <Setter Property="Height" Value="62"/>
+            <Setter Property="Background" Value="{StaticResource Rd.Field}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Rd.Border}"/>
+            <Setter Property="Foreground" Value="{StaticResource Rd.TextMuted}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="11">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource Rd.BorderStrong}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource Rd.AccentSoft}"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource Rd.Accent}"/>
+                                <Setter Property="Foreground" Value="{StaticResource Rd.Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Time colour swatch (Tag = on marks the current colour) -->
+        <Style x:Key="Swatch" TargetType="Button">
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Margin" Value="0,0,5,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Ellipse x:Name="Ring" Stroke="Transparent" StrokeThickness="2"/>
+                            <Ellipse Width="18" Height="18" Fill="{TemplateBinding Background}"
+                                     Stroke="#33FFFFFF" StrokeThickness="1"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Ring" Property="Stroke" Value="#55FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="on">
+                                <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource Rd.Text}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="Glyph" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource Rd.Icons}"/>
             <Setter Property="FontSize" Value="14"/>
@@ -202,6 +317,51 @@
                 </Grid>
                 <TextBlock Text="Rings three times when a focus session or break ends."
                            Style="{StaticResource MdCaption}" Margin="30,7,0,0"/>
+
+                <Border Height="1" Background="{StaticResource Rd.Divider}" Margin="0,16,0,14"/>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="30"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <ContentControl x:Name="ClockFontIcon" Width="18" Height="18" HorizontalAlignment="Left"/>
+                    <TextBlock Grid.Column="1" Text="Clock font" Style="{StaticResource SettingLabel}"/>
+                </Grid>
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <ToggleButton x:Name="ModernFontOption" Style="{StaticResource FontOption}"
+                                  Checked="FontOption_Checked" Unchecked="FontOption_Unchecked" AutomationProperties.Name="Modern clock font">
+                        <StackPanel>
+                            <TextBlock x:Name="ModernFontSample" Text="25:00" FontFamily="{StaticResource Rd.FontDisplay}"
+                                       FontSize="19" FontWeight="Bold" HorizontalAlignment="Center"
+                                       Typography.NumeralAlignment="Tabular"/>
+                            <TextBlock Text="Modern" FontSize="11" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton x:Name="DigitalFontOption" Grid.Column="2" Style="{StaticResource FontOption}"
+                                  Checked="FontOption_Checked" Unchecked="FontOption_Unchecked" AutomationProperties.Name="Digital watch clock font">
+                        <StackPanel>
+                            <focus:SegmentClock x:Name="DigitalFontSample" Text="25:00" DigitHeight="17"
+                                                HorizontalAlignment="Center" Margin="0,3,0,2"/>
+                            <TextBlock Text="Digital watch" FontSize="11" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </ToggleButton>
+                </Grid>
+
+                <Grid Margin="0,16,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="30"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <ContentControl x:Name="ClockColorIcon" Width="18" Height="18" HorizontalAlignment="Left"/>
+                    <TextBlock Grid.Column="1" Text="Time color" Style="{StaticResource SettingLabel}"/>
+                </Grid>
+                <WrapPanel x:Name="ColorSwatches" Margin="-2,10,0,0"/>
 
                 <Border Height="1" Background="{StaticResource Rd.Divider}" Margin="0,16,0,14"/>
 
@@ -308,10 +468,15 @@
                         <TextBlock x:Name="PhaseText" Text="Focus" FontSize="13.5" HorizontalAlignment="Center"
                                    Foreground="{StaticResource Rd.TextSecondary}"
                                    AutomationProperties.AutomationId="FocusPhase"/>
-                        <TextBlock x:Name="TimeText" Text="25:00" FontFamily="{StaticResource Rd.FontDisplay}"
-                                   FontSize="46" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,-2,0,0"
-                                   Typography.NumeralAlignment="Tabular"
-                                   AutomationProperties.AutomationId="FocusTime"/>
+                        <Grid HorizontalAlignment="Center" Height="58">
+                            <TextBlock x:Name="TimeText" Text="25:00" FontFamily="{StaticResource Rd.FontDisplay}"
+                                       FontSize="46" FontWeight="Bold" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" Margin="0,-4,0,0"
+                                       Typography.NumeralAlignment="Tabular"
+                                       AutomationProperties.AutomationId="FocusTime"/>
+                            <focus:SegmentClock x:Name="TimeDigits" DigitHeight="40" Visibility="Collapsed"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
                         <Grid HorizontalAlignment="Center" Height="22" Margin="0,-1,0,0">
                             <TextBlock x:Name="OfText" Text="of 25:00" FontSize="12.5" HorizontalAlignment="Center"
                                        VerticalAlignment="Center" Foreground="{StaticResource Rd.TextMuted}"/>
@@ -385,79 +550,49 @@
         </Border>
 
         <!-- ============ Compact bar ============ -->
-        <Border x:Name="CompactPanel" Grid.Column="1" Style="{StaticResource PanelShell}" Width="304" Height="68"
-                CornerRadius="17" VerticalAlignment="Top" Visibility="Collapsed" ClipToBounds="False"
-                MouseLeftButtonDown="Panel_MouseLeftButtonDown"
+        <Border x:Name="CompactPanel" Grid.Column="1" Style="{StaticResource PanelShell}" Height="40"
+                CornerRadius="20" Padding="5,0,6,0" VerticalAlignment="Top" HorizontalAlignment="Right"
+                Visibility="Collapsed" MouseLeftButtonDown="Panel_MouseLeftButtonDown"
+                ToolTip="Double-click to open the full timer" ToolTipService.InitialShowDelay="1500"
                 AutomationProperties.AutomationId="FocusCompactBar">
-            <Grid>
-                <Grid Margin="12,0,10,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="CompactPlayButton" Style="{StaticResource RingButton}" Click="Play_Click"
+                        AutomationProperties.Name="Start timer">
+                    <Grid>
+                        <focus:ProgressRing x:Name="CompactRing" Thickness="2.4" Value="1" Margin="1"
+                                            TrackBrush="#2A3443" RingBrush="{StaticResource Rd.Accent}"/>
+                        <Path x:Name="CompactPlayIcon" Data="M0,0 L7,4.25 L0,8.5 Z" Fill="{StaticResource Rd.Text}"
+                              Stroke="{StaticResource Rd.Text}" StrokeThickness="1.2" StrokeLineJoin="Round"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                        <StackPanel x:Name="CompactPauseIcon" Orientation="Horizontal" Visibility="Collapsed"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Border Width="2.6" Height="9" CornerRadius="1" Background="{StaticResource Rd.Text}"/>
+                            <Border Width="2.6" Height="9" CornerRadius="1" Background="{StaticResource Rd.Text}"
+                                    Margin="2.6,0,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
 
-                    <Button Style="{StaticResource HeaderButton}" Width="38" Height="38" Click="Expand_Click"
-                            ToolTip="Expand" AutomationProperties.Name="Expand timer" VerticalAlignment="Center">
-                        <Border Width="34" Height="34" CornerRadius="17">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Offset="0" Color="#2BE3AE"/>
-                                    <GradientStop Offset="1" Color="#14B386"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <TextBlock Text="&#xE916;" FontFamily="{StaticResource Rd.Icons}" FontSize="15"
-                                       Foreground="{StaticResource Rd.OnAccent}" FontWeight="Bold"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                    </Button>
-
-                    <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="CompactPhaseText" Text="Focus" FontSize="11.5"
-                                   Foreground="{StaticResource Rd.TextSecondary}"/>
-                        <TextBlock x:Name="CompactTimeText" Text="25:00" FontFamily="{StaticResource Rd.FontDisplay}"
-                                   FontSize="23" FontWeight="Bold" Margin="0,-3,0,0"
-                                   Typography.NumeralAlignment="Tabular"
-                                   AutomationProperties.AutomationId="FocusCompactTime"/>
-                    </StackPanel>
-
-                    <Button x:Name="CompactPlayButton" Grid.Column="2" Style="{StaticResource CircleButton}"
-                            Width="42" Height="42" Click="Play_Click" VerticalAlignment="Center"
-                            AutomationProperties.Name="Start timer">
-                        <Grid>
-                            <Path x:Name="CompactPlayIcon" Data="M0,0 L10,6 L0,12 Z" Fill="{StaticResource Rd.Text}"
-                                  Stroke="{StaticResource Rd.Text}" StrokeThickness="1.6" StrokeLineJoin="Round"
-                                  Margin="3,0,0,0"/>
-                            <StackPanel x:Name="CompactPauseIcon" Orientation="Horizontal" Visibility="Collapsed">
-                                <Border Width="4" Height="13" CornerRadius="1.2" Background="{StaticResource Rd.Text}"/>
-                                <Border Width="4" Height="13" CornerRadius="1.2" Background="{StaticResource Rd.Text}"
-                                        Margin="4,0,0,0"/>
-                            </StackPanel>
-                        </Grid>
-                    </Button>
-
-                    <Button x:Name="CompactPinButton" Grid.Column="3" Style="{StaticResource HeaderButton}" Tag="outline"
-                            Margin="10,0,0,0" Click="Pin_Click" VerticalAlignment="Center"
-                            AutomationProperties.Name="Keep on top">
-                        <TextBlock x:Name="CompactPinGlyph" Text="&#xE718;" Style="{StaticResource Glyph}" FontSize="14"/>
-                    </Button>
-
-                    <Button Grid.Column="4" Style="{StaticResource HeaderButton}" Width="28" Margin="4,0,0,0"
-                            Click="Close_Click" ToolTip="Close" VerticalAlignment="Center"
-                            AutomationProperties.Name="Close timer">
-                        <TextBlock Text="&#xE711;" Style="{StaticResource Glyph}" FontSize="11.5"/>
-                    </Button>
+                <Grid Margin="9,0,7,0" VerticalAlignment="Center" MinWidth="50">
+                    <TextBlock x:Name="CompactTimeText" Text="25:00" FontFamily="{StaticResource Rd.FontDisplay}"
+                               FontSize="17" FontWeight="Bold" VerticalAlignment="Center" Margin="0,-1,0,0"
+                               Typography.NumeralAlignment="Tabular"
+                               AutomationProperties.AutomationId="FocusCompactTime"/>
+                    <focus:SegmentClock x:Name="CompactTimeDigits" DigitHeight="15" Visibility="Collapsed"
+                                        VerticalAlignment="Center"/>
                 </Grid>
 
-                <!-- thin progress line along the bottom edge -->
-                <Grid VerticalAlignment="Bottom" Height="2" Margin="18,0,18,5">
-                    <Border Background="#222A36" CornerRadius="1"/>
-                    <Border x:Name="CompactProgress" Background="{StaticResource Rd.Accent}" CornerRadius="1"
-                            HorizontalAlignment="Left" Width="0"/>
-                </Grid>
-            </Grid>
+                <Button x:Name="CompactPinButton" Style="{StaticResource MiniButton}" Click="Pin_Click"
+                        AutomationProperties.Name="Keep on top">
+                    <TextBlock x:Name="CompactPinGlyph" Text="&#xE718;" Style="{StaticResource Glyph}" FontSize="11.5"
+                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                </Button>
+                <Button Style="{StaticResource MiniButton}" Margin="1,0,0,0" Click="Close_Click" ToolTip="Close"
+                        AutomationProperties.Name="Close timer">
+                    <TextBlock Text="&#xE711;" Style="{StaticResource Glyph}" FontSize="9.5"
+                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                </Button>
+            </StackPanel>
         </Border>
     </Grid>
 </Window>

@@ -38,6 +38,26 @@ namespace RightDock
         public double? FocusWindowRight { get; set; }
         public double? FocusWindowTop { get; set; }
 
+        // Focus clock look: "modern" (Segoe UI) or "digital" (seven-segment watch digits),
+        // and the colour of the time ("#RRGGBB"; empty means the default text colour).
+        internal const string ClockFontModern = "modern";
+        internal const string ClockFontDigital = "digital";
+        internal const string DefaultClockColor = "#EEF1F6";
+
+        public string FocusClockFont { get; set; } = ClockFontModern;
+        public string FocusClockColor { get; set; } = DefaultClockColor;
+
+        internal static bool IsHexColor(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value) || value.Length != 7 || value[0] != '#') return false;
+            for (int i = 1; i < value.Length; i++)
+            {
+                if (!Uri.IsHexDigit(value[i])) return false;
+            }
+
+            return true;
+        }
+
         public static int NormalizeIconSize(int size)
         {
             return Array.IndexOf(IconSizeOptions, size) >= 0 ? size : DefaultIconSize;
@@ -67,6 +87,8 @@ namespace RightDock
                 if (Array.IndexOf(AppSettings.FocusMinuteOptions, settings.FocusMinutes) < 0) settings.FocusMinutes = 25;
                 if (Array.IndexOf(AppSettings.BreakMinuteOptions, settings.BreakMinutes) < 0) settings.BreakMinutes = 5;
                 if (!BellSynth.IsKnown(settings.ReminderSound)) settings.ReminderSound = BellSynth.DefaultReminder;
+                if (settings.FocusClockFont != AppSettings.ClockFontDigital) settings.FocusClockFont = AppSettings.ClockFontModern;
+                if (!AppSettings.IsHexColor(settings.FocusClockColor)) settings.FocusClockColor = AppSettings.DefaultClockColor;
                 return settings;
             }
             catch

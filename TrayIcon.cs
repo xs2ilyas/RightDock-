@@ -49,7 +49,7 @@ namespace RightDock
 
             _icon = new NotifyIcon
             {
-                Icon = LoadAppIcon(),
+                Icon = LoadTrayIcon(),
                 Text = "Right Dock",
                 Visible = true,
                 ContextMenuStrip = _menu,
@@ -82,6 +82,24 @@ namespace RightDock
             }
 
             System.Windows.Application.Current.Shutdown();
+        }
+
+        /// <summary>The green Right Dock mark, at the size Windows uses for tray icons.</summary>
+        private static Icon LoadTrayIcon()
+        {
+            try
+            {
+                using (var stream = typeof(TrayIcon).Assembly.GetManifestResourceStream("RightDock.TrayIcon.ico"))
+                {
+                    if (stream != null) return new Icon(stream, SystemInformation.SmallIconSize);
+                }
+            }
+            catch (Exception ex)
+            {
+                Services.Log.Error("Could not load the tray icon; using the application icon.", ex);
+            }
+
+            return LoadAppIcon();
         }
 
         private static Icon LoadAppIcon()
