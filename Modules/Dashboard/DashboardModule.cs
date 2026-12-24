@@ -122,7 +122,7 @@ namespace RightDock.Modules.Dashboard
                     ?? reminders.FirstOrDefault();
                 snapshot.NextReminderText = nextReminder == null
                     ? "No active reminders"
-                    : nextReminder.Title + " · " + ModuleUtil.FormatDue(nextReminder.EffectiveDueUtc);
+                    : nextReminder.Title + ", " + ModuleUtil.FormatDue(nextReminder.EffectiveDueUtc);
 
                 List<NoteItem> notes = _notes?.Query(null) ?? new List<NoteItem>();
                 snapshot.NotesActive = notes.Count;

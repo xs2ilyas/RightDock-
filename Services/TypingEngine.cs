@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -9,9 +10,9 @@ using System.Windows.Threading;
 namespace RightDock.Services
 {
     /// <summary>
-    /// Types text with SendInput Unicode events, one character at a time, never by
-    /// pasting. A single job can run at a time; Stop/Pause/Resume and an external
-    /// Escape hook drive the cancellation.
+    /// Types text with SendInput Unicode events, one key at a time, never by pasting, following
+    /// the plan from HumanTyping. A single job can run at a time; Stop/Pause/Resume and an
+    /// external Escape hook drive the cancellation.
     /// </summary>
     internal sealed class TypingEngine : IDisposable
     {
@@ -34,7 +35,7 @@ namespace RightDock.Services
             if (!ForegroundTracker.IsExternalWindow(target))
             {
                 Report(TypingState.Failed, 0, 0,
-                    "No target window is available. Focus the app you want to type into, then try again.");
+                    "Click into the app you want to type in, then try again.");
                 return false;
             }
 
@@ -107,7 +108,7 @@ namespace RightDock.Services
                 // Give the target window a moment to receive focus after the panel closes.
                 if (token.WaitHandle.WaitOne(160) || !ValidateTarget(target))
                 {
-                    Report(TypingState.Stopped, sent, total, "The target window is no longer available.");
+                    Report(TypingState.Stopped, sent, total, "The window you were typing in is closed.");
                     return;
                 }
 
@@ -126,7 +127,7 @@ namespace RightDock.Services
 
                 if (!IsSameProcessForeground(target))
                 {
-                    Fail(sent, total, "Could not focus the target window. Click into the app and try again.");
+                    Fail(sent, total, "Click into the app you want to type in, then try again.");
                     return;
                 }
 
@@ -143,12 +144,16 @@ namespace RightDock.Services
                     }
                 }
 
-                Report(TypingState.Typing, 0, total, "Typing…");
+                List<Keystroke> plan = HumanTyping.Plan(text, options, new Random());
+                int leftMs = HumanTyping.TotalMs(plan);
+                Report(TypingState.Typing, 0, total, "Typing…", leftMs);
 
-                var random = new Random();
-                int lastReported = 0;
+                // Keys are due at fixed moments on this clock, so late timer ticks do not add up.
+                var clock = Stopwatch.StartNew();
+                long due = 0;
+                long lastReport = 0;
 
-                for (int index = 0; index < total; index++)
+                foreach (Keystroke stroke in plan)
                 {
                     if (token.IsCancellationRequested)
                     {
@@ -158,7 +163,7 @@ namespace RightDock.Services
 
                     if (_paused)
                     {
-                        Report(TypingState.Paused, sent, total, "Paused.");
+                        Report(TypingState.Paused, sent, total, "Paused.", leftMs);
                         Log.Info("Typing paused at " + sent + "/" + total + " characters.");
                         try
                         {
@@ -171,82 +176,44 @@ namespace RightDock.Services
                         }
 
                         Log.Info("Typing resumed at " + sent + "/" + total + " characters.");
-                        Report(TypingState.Typing, sent, total, "Typing…");
+                        Report(TypingState.Typing, sent, total, "Typing…", leftMs);
+                        due = clock.ElapsedMilliseconds;
                     }
 
-                    // Check before every character so simulated keys can never land in
-                    // RightDock or in an unrelated window after a focus change.
+                    // Check before every key so simulated keys can never land in RightDock or
+                    // in an unrelated window after a focus change.
                     if (!IsSameProcessForeground(target))
                     {
                         Log.Info("Typing lost the target window; foreground is now '"
                             + (ForegroundTracker.ProcessName(NativeMethods.GetForegroundWindow())
                                ?? "unknown") + "'.");
-                        Fail(sent, total, "Typing stopped because the target window lost focus.");
+                        Fail(sent, total, "Typing stopped because you switched to another window.");
                         return;
                     }
 
-                    char c = text[index];
-                    int delay = TypingTiming.NextDelay(
-                        options.IntervalMs, options.RandomVariation, options.VariationIntensity, random);
-
-                    bool sentCharacter;
-                    if (c == '\r' && index + 1 < total && text[index + 1] == '\n')
-                    {
-                        sent++;
-                        continue;
-                    }
-                    else if (c == '\n')
-                    {
-                        sentCharacter = SendVirtualKey((ushort)NativeMethods.VK_RETURN);
-                        delay = Math.Max(delay, TypingTiming.PunctuationPause(
-                            '\n', options.IntervalMs, options.PunctuationPauses, options.ParagraphPauses));
-                    }
-                    else if (c == '\t')
-                    {
-                        sentCharacter = SendVirtualKey((ushort)NativeMethods.VK_TAB);
-                    }
-                    else if (c < 0x20)
-                    {
-                        sent++;
-                        continue;
-                    }
-                    else
-                    {
-                        sentCharacter = SendUnicode(c);
-                    }
-
-                    if (!sentCharacter)
+                    if (!Press(stroke))
                     {
                         Fail(sent, total,
-                            "Windows blocked simulated input. The target app may be elevated or protected.");
+                            "Windows blocked the typing. That app may be running as administrator.");
                         return;
                     }
 
-                    sent++;
+                    sent = stroke.Done;
+                    leftMs = Math.Max(0, leftMs - stroke.DelayMs);
 
-                    char punctuationSource = c;
-                    if (punctuationSource > 0x20)
+                    long now = clock.ElapsedMilliseconds;
+                    if (now - lastReport >= 90)
                     {
-                        delay += TypingTiming.PunctuationPause(
-                            punctuationSource, options.IntervalMs,
-                            options.PunctuationPauses, options.ParagraphPauses);
+                        lastReport = now;
+                        Report(TypingState.Typing, sent, total, "Typing…", leftMs);
                     }
 
-                    if (c == ' ' && options.RandomVariation)
-                    {
-                        delay += TypingTiming.WordPause(options.IntervalMs, true);
-                    }
-
-                    if (token.WaitHandle.WaitOne(Math.Max(0, delay)))
+                    due += stroke.DelayMs;
+                    int wait = (int)Math.Max(0, due - clock.ElapsedMilliseconds);
+                    if (wait > 0 && token.WaitHandle.WaitOne(wait))
                     {
                         Finish(sent, total);
                         return;
-                    }
-
-                    if (index - lastReported >= 15 || index == total - 1)
-                    {
-                        lastReported = index;
-                        Report(TypingState.Typing, sent, total, "Typing…");
                     }
                 }
 
@@ -312,6 +279,18 @@ namespace RightDock.Services
             }
         }
 
+        private static bool Press(Keystroke stroke)
+        {
+            switch (stroke.Action)
+            {
+                case KeyAction.Character: return SendUnicode(stroke.Character);
+                case KeyAction.Enter: return SendVirtualKey((ushort)NativeMethods.VK_RETURN);
+                case KeyAction.Tab: return SendVirtualKey((ushort)NativeMethods.VK_TAB);
+                case KeyAction.Backspace: return SendVirtualKey((ushort)NativeMethods.VK_BACK);
+                default: return true;
+            }
+        }
+
         private static bool SendUnicode(char c)
         {
             var inputs = new NativeMethods.INPUT[2];
@@ -356,7 +335,7 @@ namespace RightDock.Services
                 Marshal.SizeOf(typeof(NativeMethods.INPUT))) == 2;
         }
 
-        private void Report(TypingState state, int sent, int total, string message)
+        private void Report(TypingState state, int sent, int total, string message, int remainingMs = 0)
         {
             if (state == TypingState.Completed || state == TypingState.Stopped
                 || state == TypingState.Failed)
@@ -371,6 +350,7 @@ namespace RightDock.Services
                 Sent = sent,
                 Total = total,
                 Message = message ?? string.Empty,
+                RemainingMs = remainingMs,
             };
 
             try

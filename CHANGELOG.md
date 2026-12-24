@@ -15,6 +15,40 @@ picker, settings popup) predate this file; see the git history.
 
 ---
 
+## [2.2.0] — 2026-12-24 — Livelier panels, clipboard pill, human-like typing
+
+### Added
+- **Clipboard pill**: an optional small pill at the bottom middle of the main screen. It
+  opens into a card with the last copied text (never a pinned item or a snippet) and
+  **Type**, **Copy** and **Save as snippet**, shows a progress bar with pause and stop while
+  typing, then shrinks back. It never takes the keyboard and stays on top of every
+  window, full-screen ones included. Saved as `ClipboardPillEnabled`, off by default.
+- **Human-like typing**: neighbouring, swapped and doubled letters that are fixed with
+  Backspace, pauses to think, and a drifting rhythm. `Services/HumanTyping.cs` plans every
+  key before typing starts. Speeds: Slow 30, Relaxed 45, Natural 60, Fast 100, Very fast 160
+  and Fastest 240 words a minute, or custom from 24 to 1200. **Try it** plays a sample.
+- **Focus and break messages**: when time is up, a message with **Start break** or **Start
+  focus session** stays on screen while the ringtone rings three times. Saved as
+  `FocusAskNext`, on by default.
+- **Dock width** in Settings → Appearance: 30, 40, 50, 60 or custom (28–100 px). Buttons
+  follow the width and icons shrink when they would not fit. Saved as `DockWidth`.
+- **Minimize button** above the quit button on the dock.
+
+### Changed
+- **Module panels redesigned**: one color per module, a painted header with a live headline,
+  and restyled lists, forms and settings. The dock keeps its look.
+- **Every window fits its screen**: `Services/ScreenFit.cs` sizes and places panels,
+  Settings, the timer and notices for the monitor and scaling they open on.
+- While the focus message is on, the next session waits for a click; the two auto-start
+  settings apply only when it is off.
+- New installs type at 60 words a minute instead of 240. A speed saved earlier is kept.
+- Smart Clipboard settings save as you change them; the Save buttons are gone.
+
+### Removed
+- `Services/TypingStatusWindow`: the pill shows typing progress instead.
+
+---
+
 ## [2.1.0] — 2026-12-13 — Tray mark, slimmer compact timer, clock styles
 
 ### Added

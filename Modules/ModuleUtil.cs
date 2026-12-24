@@ -179,9 +179,9 @@ namespace RightDock.Modules
         {
             switch (priority)
             {
-                case 3: return Brush("#FF6B78");
+                case 3: return Palette.Danger;
                 case 1: return Brush("#8B95A7");
-                default: return Brush("#1FD8A0");
+                default: return ModuleAccent.Tasks.Brush;
             }
         }
 

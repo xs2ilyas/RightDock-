@@ -12,123 +12,91 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Greeting row -->
-        <Border Style="{StaticResource MdAccentCard}" Padding="20,16">
+        <!-- Stat tiles -->
+        <UniformGrid x:Name="TileGrid" Columns="6" Margin="-4"/>
+
+        <!-- Focus over the last seven days -->
+        <Border Grid.Row="1" Style="{StaticResource MdCard}" Margin="0,12,0,0" Padding="18,14">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="GreetingText" Text="Good morning" FontFamily="{StaticResource Rd.FontDisplay}"
-                               FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource Rd.Text}"/>
-                    <TextBlock x:Name="SummaryText" Style="{StaticResource MdSubtitle}" Margin="0,3,0,0"/>
+                <StackPanel Width="190" Margin="0,0,24,0" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource MdSectionTitle}" Text="Focus in the last 7 days" Margin="0"/>
+                    <TextBlock x:Name="WeekTotalText" Style="{StaticResource MdValue}" FontSize="24"
+                               Margin="0,4,0,12"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource MdPrimaryButton}" Padding="14,8"
+                                Click="StartFocus_Click" AutomationProperties.Name="Open focus timer">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE916;" FontFamily="{StaticResource Rd.Icons}" FontSize="13"
+                                           VerticalAlignment="Center" Margin="0,1,7,0"/>
+                                <TextBlock Text="Start focus"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource MdIconButton}" Margin="6,0,0,0" Click="Refresh_Click"
+                                ToolTip="Refresh" AutomationProperties.Name="Refresh dashboard">
+                            <TextBlock Text="&#xE72C;" FontFamily="{StaticResource Rd.Icons}" FontSize="13"/>
+                        </Button>
+                    </StackPanel>
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource MdSecondaryButton}" Padding="13,8" Click="Refresh_Click"
-                            AutomationProperties.Name="Refresh dashboard">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE72C;" FontFamily="{StaticResource Rd.Icons}" FontSize="12"
-                                       VerticalAlignment="Center" Margin="0,1,7,0"/>
-                            <TextBlock Text="Refresh"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource MdPrimaryButton}" Padding="14,8" Margin="8,0,0,0"
-                            Click="StartFocus_Click" AutomationProperties.Name="Open focus timer">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE916;" FontFamily="{StaticResource Rd.Icons}" FontSize="13"
-                                       VerticalAlignment="Center" Margin="0,1,7,0"/>
-                            <TextBlock Text="Start focus"/>
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
+                <UniformGrid x:Name="WeekGrid" Grid.Column="1" Columns="7" Height="118"/>
             </Grid>
         </Border>
 
-        <!-- Stat tiles -->
-        <UniformGrid x:Name="TileGrid" Grid.Row="1" Columns="6" Margin="-4,8,-4,0"/>
-
-        <!-- Body -->
-        <Grid Grid.Row="2" Margin="0,8,0,0">
+        <!-- Lists -->
+        <Grid Grid.Row="2" Margin="0,16,0,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1.25*"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="16"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-
-                <Border Style="{StaticResource MdCard}" Padding="18,14">
-                    <StackPanel>
-                        <Grid>
-                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="FOCUS · LAST 7 DAYS" Margin="0"/>
-                            <TextBlock x:Name="WeekTotalText" Style="{StaticResource MdCaption}" HorizontalAlignment="Right"/>
-                        </Grid>
-                        <UniformGrid x:Name="WeekGrid" Columns="7" Height="120" Margin="0,10,0,0"/>
-                    </StackPanel>
-                </Border>
-
-                <Border Grid.Row="1" Style="{StaticResource MdCard}" Margin="0,8,0,0" Padding="18,14">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <Grid Margin="0,0,0,4">
-                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="TODAY'S TASKS" Margin="0"/>
-                            <Button Style="{StaticResource MdGhostButton}" Content="Open tasks" FontSize="11"
+                        <Grid Margin="2,0,2,8">
+                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="Today's tasks" Margin="0"/>
+                            <Button Style="{StaticResource MdGhostButton}" Content="Open tasks"
                                     HorizontalAlignment="Right" Click="OpenTasks_Click"/>
                         </Grid>
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                             <StackPanel x:Name="TaskPanel"/>
                         </ScrollViewer>
                     </Grid>
-                </Border>
-            </Grid>
-
-            <Grid Grid.Column="1" Margin="8,0,0,0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-
-                <Border Style="{StaticResource MdCard}" Padding="18,14">
-                    <Grid>
+                    <Grid Grid.Column="2">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <Grid Margin="0,0,0,4">
-                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="UPCOMING REMINDERS" Margin="0"/>
-                            <Button Style="{StaticResource MdGhostButton}" Content="Open reminders" FontSize="11"
+                        <Grid Margin="2,0,2,8">
+                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="Upcoming reminders" Margin="0"/>
+                            <Button Style="{StaticResource MdGhostButton}" Content="Open reminders"
                                     HorizontalAlignment="Right" Click="OpenReminders_Click"/>
                         </Grid>
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                             <StackPanel x:Name="ReminderPanel"/>
                         </ScrollViewer>
                     </Grid>
-                </Border>
-
-                <Border Grid.Row="1" Style="{StaticResource MdCard}" Margin="0,8,0,0" Padding="18,14">
-                    <Grid>
+                    <Grid Grid.Column="4">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <Grid Margin="0,0,0,4">
-                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="RECENT NOTES" Margin="0"/>
-                            <Button Style="{StaticResource MdGhostButton}" Content="Open notes" FontSize="11"
+                        <Grid Margin="2,0,2,8">
+                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="Recent notes" Margin="0"/>
+                            <Button Style="{StaticResource MdGhostButton}" Content="Open notes"
                                     HorizontalAlignment="Right" Click="OpenNotes_Click"/>
                         </Grid>
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                             <StackPanel x:Name="NotePanel"/>
                         </ScrollViewer>
                     </Grid>
-                </Border>
-            </Grid>
         </Grid>
     </Grid>
 </UserControl>

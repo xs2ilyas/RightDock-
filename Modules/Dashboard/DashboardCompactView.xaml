@@ -6,52 +6,24 @@
              UseLayoutRounding="True" SnapsToDevicePixels="True">
 
     <StackPanel>
-        <!-- Greeting -->
-        <Border Style="{StaticResource MdAccentCard}" Padding="16,14">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="GreetingText" Text="Good morning" FontFamily="{StaticResource Rd.FontDisplay}"
-                               FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Rd.Text}"/>
-                    <TextBlock x:Name="DateText" Style="{StaticResource MdCaption}" FontSize="11.5" Margin="0,2,0,0"/>
-                </StackPanel>
-                <Button Grid.Column="1" Style="{StaticResource MdPrimaryButton}" Padding="12,7"
-                        Click="StartFocus_Click" VerticalAlignment="Center"
-                        AutomationProperties.Name="Open focus timer">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE916;" FontFamily="{StaticResource Rd.Icons}" FontSize="12"
-                                   VerticalAlignment="Center" Margin="0,1,6,0"/>
-                        <TextBlock Text="Focus"/>
-                    </StackPanel>
-                </Button>
-            </Grid>
-        </Border>
-
-        <!-- Stat tiles -->
-        <UniformGrid x:Name="TileGrid" Columns="2" Margin="-4,8,-4,0"/>
-
-        <!-- Up next -->
-        <Border Style="{StaticResource MdCard}" Margin="0,8,0,0" Padding="14,12">
-            <StackPanel>
-                <Grid Margin="0,0,0,4">
-                    <TextBlock Style="{StaticResource MdSectionTitle}" Text="TODAY'S TASKS" Margin="0"/>
-                    <TextBlock x:Name="TaskCountText" Style="{StaticResource MdCaption}" HorizontalAlignment="Right"/>
-                </Grid>
-                <StackPanel x:Name="TaskPanel"/>
+        <Button Style="{StaticResource MdPrimaryButton}" Padding="12,10" Click="StartFocus_Click"
+                AutomationProperties.Name="Open focus timer">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE916;" FontFamily="{StaticResource Rd.Icons}" FontSize="14"
+                           VerticalAlignment="Center" Margin="0,1,8,0"/>
+                <TextBlock Text="Start focus" FontSize="13"/>
             </StackPanel>
-        </Border>
+        </Button>
 
-        <Border Style="{StaticResource MdCard}" Margin="0,8,0,0" Padding="14,12">
-            <StackPanel>
-                <TextBlock Style="{StaticResource MdSectionTitle}" Text="NEXT REMINDER" Margin="0,0,0,4"/>
-                <StackPanel x:Name="ReminderPanel"/>
-            </StackPanel>
-        </Border>
+        <UniformGrid x:Name="TileGrid" Columns="2" Margin="-4,6,-4,0"/>
 
-        <TextBlock x:Name="UpdatedText" Style="{StaticResource MdCaption}" HorizontalAlignment="Center"
-                   Margin="0,10,0,0" FontSize="10"/>
+        <Grid Margin="2,14,2,7">
+            <TextBlock Style="{StaticResource MdSectionTitle}" Text="Today's tasks" Margin="0"/>
+            <TextBlock x:Name="TaskCountText" Style="{StaticResource MdCaption}" HorizontalAlignment="Right"/>
+        </Grid>
+        <StackPanel x:Name="TaskPanel"/>
+
+        <TextBlock Style="{StaticResource MdSectionTitle}" Text="Next reminder" Margin="2,8,2,7"/>
+        <StackPanel x:Name="ReminderPanel"/>
     </StackPanel>
 </UserControl>

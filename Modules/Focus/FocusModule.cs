@@ -27,6 +27,7 @@ namespace RightDock.Modules.Focus
         private TaskStore _tasks;
         private DispatcherTimer _timer;
         private FocusWindow _window;
+        private FocusPromptWindow _prompt;
 
         private FocusPhase _phase = FocusPhase.Focus;
         private string _sessionId;
@@ -135,6 +136,7 @@ namespace RightDock.Modules.Focus
         public override void Deactivate()
         {
             CloseSurface();
+            ClosePrompt();
             _timer?.Stop();
             _context?.Sounds?.StopRinging();
             EndFocusSession(completed: false);
@@ -264,6 +266,14 @@ namespace RightDock.Modules.Focus
             RaiseChanged();
         }
 
+        internal void SetAskNext(bool enabled)
+        {
+            if (Settings == null || Settings.FocusAskNext == enabled) return;
+            Settings.FocusAskNext = enabled;
+            SaveSettings();
+            RaiseChanged();
+        }
+
         internal void SetRingtone(string key)
         {
             if (Settings == null || string.IsNullOrWhiteSpace(key) || Settings.FocusSound == key) return;
@@ -363,6 +373,7 @@ namespace RightDock.Modules.Focus
         internal void Stop()
         {
             SilenceRingtone();
+            ClosePrompt();
             _timer?.Stop();
             EndFocusSession(completed: false);
 
@@ -380,6 +391,7 @@ namespace RightDock.Modules.Focus
         internal void Skip()
         {
             SilenceRingtone();
+            ClosePrompt();
             bool keepRunning = _running;
 
             _timer?.Stop();
@@ -432,6 +444,7 @@ namespace RightDock.Modules.Focus
 
         private void StartPhase()
         {
+            ClosePrompt();
             if (IsActive || _store == null) return;
 
             DateTime now = DateTime.UtcNow;
@@ -495,45 +508,83 @@ namespace RightDock.Modules.Focus
             _elapsedSeconds = 0;
 
             AppSettings settings = Settings;
-            bool autoStart;
+            bool ask = settings?.FocusAskNext == true;
+            bool focusEnded = _phase == FocusPhase.Focus;
+            bool autoStart = !ask && (focusEnded ? settings?.AutoStartBreak == true : settings?.AutoStartFocus == true);
+            string task = _taskTitle;
 
-            if (_phase == FocusPhase.Focus)
+            if (focusEnded)
             {
-                string task = _taskTitle;
-                int focusMinutes = FocusMinutes;
                 EndFocusSession(completed: true);
-
                 _context?.Sounds?.PlayFocusComplete();
-
-                int breakMinutes = BreakMinutes;
-                string done = string.IsNullOrWhiteSpace(task)
-                    ? Minutes(focusMinutes) + " of focus done."
-                    : Minutes(focusMinutes) + " on \"" + task + "\" done.";
-                autoStart = settings?.AutoStartBreak == true;
-                string next = autoStart
-                    ? " Your " + breakMinutes + "-minute break has started."
-                    : " Time for a " + breakMinutes + "-minute break.";
-
-                _context?.Notifications?.Show("Focus complete", done + next, () => ShowWindow());
                 SwitchPhase(FocusPhase.Break);
             }
             else
             {
                 _context?.Sounds?.PlayBreakComplete();
-
-                autoStart = settings?.AutoStartFocus == true;
-                string message = autoStart
-                    ? "Back to work: your " + FocusMinutes + "-minute focus session has started."
-                    : "Ready for your next " + FocusMinutes + "-minute focus session?";
-
-                _context?.Notifications?.Show("Break is over", message, () => ShowWindow());
                 SwitchPhase(FocusPhase.Focus);
             }
+
+            if (ask) ShowPrompt(focusEnded, task);
+            else ShowToast(focusEnded, autoStart, task);
 
             if (autoStart) StartPhase();
 
             RefreshData();
             SurfaceChanged?.Invoke();
+        }
+
+        private void ShowToast(bool focusEnded, bool autoStart, string task)
+        {
+            if (focusEnded)
+            {
+                string next = autoStart
+                    ? " Your " + BreakMinutes + "-minute break has started."
+                    : " Time for a " + BreakMinutes + "-minute break.";
+                _context?.Notifications?.Show("Focus complete", FocusDone(task) + next, () => ShowWindow());
+                return;
+            }
+
+            _context?.Notifications?.Show("Break is over",
+                autoStart
+                    ? "Back to work: your " + FocusMinutes + "-minute focus session has started."
+                    : "Ready for your next " + FocusMinutes + "-minute focus session?",
+                () => ShowWindow());
+        }
+
+        /// <summary>The message that stays on screen until it is answered, while the bell rings.</summary>
+        private void ShowPrompt(bool focusEnded, string task)
+        {
+            ClosePrompt();
+
+            var prompt = new FocusPromptWindow(focusEnded,
+                focusEnded ? "Time for a break" : "Break is over",
+                focusEnded
+                    ? FocusDone(task) + " Step away for " + Minutes(BreakMinutes) + "."
+                    : "Ready for " + Minutes(FocusMinutes) + " of focus?",
+                focusEnded ? "Start break" : "Start focus session");
+            prompt.Accepted += Start;
+            prompt.Dismissed += SilenceRingtone;
+            prompt.Closed += (_, __) =>
+            {
+                if (ReferenceEquals(_prompt, prompt)) _prompt = null;
+            };
+            _prompt = prompt;
+            prompt.Present();
+        }
+
+        private void ClosePrompt()
+        {
+            FocusPromptWindow prompt = _prompt;
+            _prompt = null;
+            prompt?.Close();
+        }
+
+        private string FocusDone(string task)
+        {
+            return string.IsNullOrWhiteSpace(task)
+                ? Minutes(FocusMinutes) + " of focus done."
+                : Minutes(FocusMinutes) + " on \"" + task + "\" done.";
         }
 
         private void RaiseChanged()

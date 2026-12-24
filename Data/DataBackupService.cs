@@ -32,8 +32,8 @@ namespace RightDock.Data
             get
             {
                 return "schema v" + SchemaVersion.ToString(CultureInfo.InvariantCulture)
-                    + " · " + FormatBytes(DatabaseBytes)
-                    + " · " + TotalRows.ToString("N0", CultureInfo.InvariantCulture) + " rows";
+                    + ", " + FormatBytes(DatabaseBytes)
+                    + ", " + TotalRows.ToString("N0", CultureInfo.InvariantCulture) + " rows";
             }
         }
 

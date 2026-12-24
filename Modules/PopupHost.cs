@@ -2,15 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
-using System.Windows.Media;
 using RightDock.Services;
 
 namespace RightDock.Modules
 {
     internal sealed class PopupHost : IDisposable
     {
-        private static readonly Brush HeaderIconBrush = Palette.Accent;
-
         private readonly Dictionary<string, ModulePopupWindow> _compact =
             new Dictionary<string, ModulePopupWindow>(StringComparer.OrdinalIgnoreCase);
 
@@ -121,11 +118,11 @@ namespace RightDock.Modules
                 expand = () => ExpandRequested?.Invoke(module);
             }
 
-            string subtitle = expanded ? module.Description : null;
             string iconKey = IconResolver?.Invoke(module);
             if (string.IsNullOrWhiteSpace(iconKey)) iconKey = module.IconKey;
 
-            var window = new ModulePopupWindow(module.Name, subtitle, iconKey, HeaderIconBrush, expanded, expand)
+            var window = new ModulePopupWindow(module.Name, module.Description, iconKey,
+                ModuleAccent.For(module.Id), expanded, expand)
             {
                 Owner = Application.Current?.MainWindow,
             };
@@ -160,13 +157,6 @@ namespace RightDock.Modules
         private void RaiseChanged()
         {
             OpenCountChanged?.Invoke(OpenCount);
-        }
-
-        private static Brush CreateFrozenBrush(Color color)
-        {
-            var brush = new SolidColorBrush(color);
-            brush.Freeze();
-            return brush;
         }
     }
 }

@@ -1,36 +1,24 @@
 <UserControl x:Class="RightDock.Modules.Notes.NotesCompactView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             FontFamily="Segoe UI Variable Text, Segoe UI"
+             FontFamily="{StaticResource Rd.Font}"
              TextOptions.TextFormattingMode="Display"
              UseLayoutRounding="True" SnapsToDevicePixels="True">
 
     <StackPanel>
-        <Grid Margin="0,0,0,7">
-            <TextBlock Style="{StaticResource MdSectionTitle}" Text="QUICK NOTE" Margin="1,0,0,0"/>
-            <TextBlock x:Name="CountText" Style="{StaticResource MdCaption}" HorizontalAlignment="Right"/>
-        </Grid>
-
-        <TextBox x:Name="CaptureInput" Style="{StaticResource MdInput}" Height="64"
-                 AutomationProperties.AutomationId="NoteCapture"
+        <TextBox x:Name="CaptureInput" Style="{StaticResource MdInput}" Height="70" Padding="9,8" FontSize="12.5"
+                 Tag="Write a note. Ctrl+Enter saves it."
+                 AutomationProperties.AutomationId="NoteCapture" AutomationProperties.Name="New note"
                  AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
                  VerticalScrollBarVisibility="Auto" KeyDown="Capture_KeyDown"/>
+        <Button Style="{StaticResource MdPrimaryButton}" Content="Save note" Margin="0,8,0,0"
+                HorizontalAlignment="Right" Click="Capture_Click"/>
 
-        <Grid Margin="0,7,0,0">
-            <TextBlock Style="{StaticResource MdCaption}" Text="Ctrl+Enter to save." VerticalAlignment="Center"
-                       Margin="1,0,0,0"/>
-            <Button Style="{StaticResource MdPrimaryButton}" Content="Save note" Padding="12,6"
-                    HorizontalAlignment="Right" Click="Capture_Click"/>
-        </Grid>
+        <UniformGrid x:Name="NotePanel" Columns="2" Margin="-4,8,-4,0"/>
+        <TextBlock x:Name="EmptyText" Style="{StaticResource MdCaption}" Margin="1,0,0,6" FontSize="12"
+                   Text="Your notes appear here as sticky tiles."/>
 
-        <Grid Margin="1,14,0,4">
-            <TextBlock Style="{StaticResource MdSectionTitle}" Text="RECENT NOTES" Margin="0"/>
-            <Button Style="{StaticResource MdGhostButton}" Content="All notes  ›" FontSize="10.5"
-                    HorizontalAlignment="Right" VerticalAlignment="Top" Click="Open_Click"/>
-        </Grid>
-
-        <StackPanel x:Name="NotePanel"/>
-        <TextBlock x:Name="EmptyText" Style="{StaticResource MdCaption}" Margin="1,2,0,0"
-                   Text="No notes yet."/>
+        <Button Style="{StaticResource MdGhostButton}" Content="Open all notes"
+                HorizontalAlignment="Center" Margin="0,8,0,0" Click="Open_Click"/>
     </StackPanel>
 </UserControl>

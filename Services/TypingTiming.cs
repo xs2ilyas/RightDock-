@@ -15,6 +15,12 @@ namespace RightDock.Services
         internal bool PunctuationPauses { get; set; } = true;
 
         internal bool ParagraphPauses { get; set; } = true;
+
+        /// <summary>Stops to think now and then, and rests longer after a sentence.</summary>
+        internal bool NaturalPauses { get; set; }
+
+        /// <summary>How often a wrong key is hit and corrected: off, few, some or many.</summary>
+        internal string Mistakes { get; set; } = TypingTiming.MistakesOff;
     }
 
     internal enum TypingState
@@ -36,6 +42,9 @@ namespace RightDock.Services
 
         internal int Total { get; set; }
 
+        /// <summary>Estimated time left; zero when unknown.</summary>
+        internal int RemainingMs { get; set; }
+
         internal string Message { get; set; } = string.Empty;
     }
 
@@ -43,6 +52,44 @@ namespace RightDock.Services
     {
         internal const int MinIntervalMs = 10;
         internal const int MaxIntervalMs = 500;
+
+        internal const string MistakesOff = "off";
+        internal const string MistakesFew = "few";
+        internal const string MistakesSome = "some";
+        internal const string MistakesMany = "many";
+
+        // Typing speed counts five characters as one word.
+        internal const int MinWordsPerMinute = 60000 / 5 / MaxIntervalMs;
+        internal const int MaxWordsPerMinute = 60000 / 5 / MinIntervalMs;
+
+        internal static int IntervalForSpeed(int wordsPerMinute)
+        {
+            int speed = Math.Max(MinWordsPerMinute, Math.Min(MaxWordsPerMinute, wordsPerMinute));
+            return ClampInterval((int)Math.Round(60000.0 / 5 / speed));
+        }
+
+        internal static int SpeedForInterval(int intervalMs)
+        {
+            return (int)Math.Round(60000.0 / 5 / ClampInterval(intervalMs));
+        }
+
+        internal static string NormalizeMistakes(string level)
+        {
+            string value = (level ?? string.Empty).Trim().ToLowerInvariant();
+            return value == MistakesFew || value == MistakesSome || value == MistakesMany ? value : MistakesOff;
+        }
+
+        /// <summary>Chance of a mistake on one letter.</summary>
+        internal static double MistakeRate(string level)
+        {
+            switch (NormalizeMistakes(level))
+            {
+                case MistakesFew: return 0.012;
+                case MistakesSome: return 0.028;
+                case MistakesMany: return 0.055;
+                default: return 0;
+            }
+        }
 
         internal static int ClampInterval(int milliseconds)
         {

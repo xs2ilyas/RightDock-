@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -24,6 +24,7 @@ namespace RightDock
         public event Action<Color> IconColorChanged;
         public event Action<int> IconSizeChanged;
         public event Action<string> DockColorChanged;
+        public event Action DockWidthChanged;
 
         /// <summary>Dock background presets; the first (null) is the built-in navy gradient.</summary>
         private static readonly (string Hex, string Name)[] DockPresets =
@@ -84,6 +85,7 @@ namespace RightDock
             BuildDockSwatches();
             BuildSoundPickers();
             BuildIconSizePicker();
+            BuildDockWidthPicker();
             RebuildModulesPage();
             SelectTab(0);
 
@@ -93,12 +95,19 @@ namespace RightDock
             StartupPathRun.Text = StartupRegistration.ExecutablePath;
 
             DataPathText.Text = _services.Data.Path;
-            AboutText.Text = "RightDock " + DataBackupService.AppVersion + " · .NET " + Environment.Version.Major + " · schema v"
+            AboutText.Text = "RightDock " + DataBackupService.AppVersion + ", .NET " + Environment.Version.Major + ", database version "
                 + _services.Data.SchemaVersion;
             RefreshDataSummary();
 
             AutoHideToggle.Checked += AutoHideToggled;
             AutoHideToggle.Unchecked += AutoHideToggled;
+            PillToggle.IsChecked = _settings.ClipboardPillEnabled;
+            PillToggle.Checked += PillToggled;
+            PillToggle.Unchecked += PillToggled;
+            UpdatePillHint();
+            FocusAskToggle.IsChecked = _settings.FocusAskNext;
+            FocusAskToggle.Checked += FocusAskToggled;
+            FocusAskToggle.Unchecked += FocusAskToggled;
             NotificationsToggle.Checked += NotificationsToggled;
             NotificationsToggle.Unchecked += NotificationsToggled;
             StartupToggle.Checked += StartupToggled;
@@ -130,49 +139,55 @@ namespace RightDock
             }
         }
 
+        // ---- Icon size and dock width ----------------------------------------------------
+
         private void BuildIconSizePicker()
         {
-            foreach (int size in AppSettings.IconSizeOptions)
-            {
-                IconSizeCombo.Items.Add(IconSizeLabel(size));
-            }
-
-            int customIndex = IconSizeCombo.Items.Add("Custom…");
-
-            int current = AppSettings.NormalizeIconSize(_settings.IconSize);
-            int index = Array.IndexOf(AppSettings.IconSizeOptions, current);
-            IconSizeCombo.SelectedIndex = index < 0 ? customIndex : index;
-            ApplyIconSize(current);
-            ShowCustomSize(index < 0);
-
-            IconSizeCombo.SelectionChanged += (_, __) =>
-            {
-                if (IconSizeCombo.SelectedIndex == customIndex)
-                {
-                    // Start from the current size; − / + and typing take it from there.
-                    CustomSizeBox.Text = AppSettings.NormalizeIconSize(_settings.IconSize).ToString();
-                    ShowCustomSize(true);
-                    return;
-                }
-
-                ShowCustomSize(false);
-                int size = IconSizeAt(IconSizeCombo.SelectedIndex);
-                if (size > 0) ApplyIconSize(size);
-            };
+            IconSizeStepper.Setup(AppSettings.MinCustomIconSize, AppSettings.MaxCustomIconSize, "icon size");
+            IconSizeStepper.ValueChanged += ApplyIconSize;
+            BuildSizePicker(IconSizeCombo, IconSizeStepper, CustomSizeHint, AppSettings.IconSizeOptions,
+                IconSizeLabel, () => AppSettings.NormalizeIconSize(_settings.IconSize), ApplyIconSize);
         }
 
-        private void ShowCustomSize(bool show)
+        private void BuildDockWidthPicker()
         {
-            CustomSizePanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-            CustomSizeHint.Visibility = CustomSizePanel.Visibility;
+            DockWidthStepper.Setup(AppSettings.MinDockWidth, AppSettings.MaxDockWidth, "dock width");
+            DockWidthStepper.ValueChanged += ApplyDockWidth;
+            BuildSizePicker(DockWidthCombo, DockWidthStepper, DockWidthHint, AppSettings.DockWidthOptions,
+                width => width + " px" + (width == AppSettings.DefaultDockWidth ? " (default)" : string.Empty),
+                () => AppSettings.NormalizeDockWidth(_settings.DockWidth), ApplyDockWidth);
+        }
+
+        /// <summary>A list of ready sizes plus "Custom…", which opens the number stepper.</summary>
+        private static void BuildSizePicker(ComboBox combo, SizeStepper stepper, UIElement hint, int[] options,
+            Func<int, string> label, Func<int> current, Action<int> apply)
+        {
+            foreach (int option in options) combo.Items.Add(label(option));
+            int customIndex = combo.Items.Add("Custom…");
+
+            void ShowCustom(bool show)
+            {
+                stepper.Value = current();
+                stepper.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+                hint.Visibility = stepper.Visibility;
+            }
+
+            int index = Array.IndexOf(options, current());
+            combo.SelectedIndex = index < 0 ? customIndex : index;
+            ShowCustom(index < 0);
+
+            combo.SelectionChanged += (_, __) =>
+            {
+                // Custom starts from the current size; the stepper takes it from there.
+                bool custom = combo.SelectedIndex == customIndex;
+                if (!custom && combo.SelectedIndex >= 0) apply(options[combo.SelectedIndex]);
+                ShowCustom(custom);
+            };
         }
 
         private void ApplyIconSize(int size)
         {
             size = AppSettings.NormalizeIconSize(size);
-            CustomSizeBox.Text = size.ToString();
-            SizeDownButton.IsEnabled = size > AppSettings.MinCustomIconSize;
-            SizeUpButton.IsEnabled = size < AppSettings.MaxCustomIconSize;
             if (size == _settings.IconSize) return;
 
             _settings.IconSize = size;
@@ -180,38 +195,36 @@ namespace RightDock
             IconSizeChanged?.Invoke(size);
         }
 
-        private void SizeDown_Click(object sender, RoutedEventArgs e)
+        private void ApplyDockWidth(int width)
         {
-            ApplyIconSize(AppSettings.NormalizeIconSize(_settings.IconSize) - 1);
+            width = AppSettings.NormalizeDockWidth(width);
+            if (width == _settings.DockWidth) return;
+
+            _settings.DockWidth = width;
+            SettingsStore.Save(_settings);
+            DockWidthChanged?.Invoke();
         }
 
-        private void SizeUp_Click(object sender, RoutedEventArgs e)
+        // ---- Pill and focus message --------------------------------------------------------
+
+        private void PillToggled(object sender, RoutedEventArgs e)
         {
-            ApplyIconSize(AppSettings.NormalizeIconSize(_settings.IconSize) + 1);
+            _settings.ClipboardPillEnabled = PillToggle.IsChecked == true;
+            SettingsStore.Save(_settings);
+            UpdatePillHint();
+            _services.Clipboard?.ApplyPillSetting();
         }
 
-        private void CustomSizeBox_KeyDown(object sender, KeyEventArgs e)
+        private void UpdatePillHint()
         {
-            if (e.Key != Key.Enter) return;
-            CommitCustomSize();
-            e.Handled = true;
+            bool blocked = PillToggle.IsChecked == true && _services.Clipboard?.IsActive != true;
+            PillHint.Visibility = blocked ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private void CustomSizeBox_LostFocus(object sender, KeyboardFocusChangedEventArgs e)
+        private void FocusAskToggled(object sender, RoutedEventArgs e)
         {
-            CommitCustomSize();
-        }
-
-        private void CommitCustomSize()
-        {
-            if (int.TryParse(CustomSizeBox.Text.Trim(), out int size))
-            {
-                ApplyIconSize(size);
-            }
-            else
-            {
-                CustomSizeBox.Text = AppSettings.NormalizeIconSize(_settings.IconSize).ToString();
-            }
+            _settings.FocusAskNext = FocusAskToggle.IsChecked == true;
+            SettingsStore.Save(_settings);
         }
 
         // ---- Dock color ----------------------------------------------------------------
@@ -310,15 +323,10 @@ namespace RightDock
 
         private static string IconSizeLabel(int size)
         {
-            if (size <= AppSettings.MinIconSize) return "Small · " + size + " px";
-            if (size >= AppSettings.MaxIconSize) return "Extra large · " + size + " px";
-            if (size == AppSettings.DefaultIconSize) return "Medium · " + size + " px";
-            return "Large · " + size + " px";
-        }
-
-        private static int IconSizeAt(int index)
-        {
-            return index >= 0 && index < AppSettings.IconSizeOptions.Length ? AppSettings.IconSizeOptions[index] : 0;
+            string name = size <= AppSettings.MinIconSize ? "Small"
+                : size >= AppSettings.MaxIconSize ? "Extra large"
+                : size == AppSettings.DefaultIconSize ? "Medium" : "Large";
+            return name + ", " + size + " px";
         }
 
         private void BuildSwatches()
@@ -478,7 +486,7 @@ namespace RightDock
             _settings.ReminderSound = option.Key;
             SettingsStore.Save(_settings);
             _services?.Sounds?.PreviewReminder(option.Key);
-            ReportPlayback("Reminder sound set to " + option.Name + " · one ring.");
+            ReportPlayback("Reminder sound set to " + option.Name + ", one ring.");
         }
 
         private void PreviewFocusSound_Click(object sender, RoutedEventArgs e)
@@ -486,14 +494,14 @@ namespace RightDock
             string key = RingtonePicker.SelectedKey(FocusSoundCombo);
             if (key == null || RingtonePicker.IsBrowse(key)) key = _settings.FocusSound;
             _services?.Sounds?.PreviewFocus(key);
-            ReportPlayback("Playing " + Ringtones.DisplayName(key) + " · three rings, as at the end of a session.", false);
+            ReportPlayback("Playing " + Ringtones.DisplayName(key) + ", three rings, as at the end of a session.", false);
         }
 
         private void PreviewReminderSound_Click(object sender, RoutedEventArgs e)
         {
             string key = SelectedSoundKey(ReminderSoundCombo, BellSynth.DefaultReminder);
             _services?.Sounds?.PreviewReminder(key);
-            ReportPlayback("Playing " + SoundName(key) + " · one ring.");
+            ReportPlayback("Playing " + SoundName(key) + ", one ring.");
         }
 
         private void ReportPlayback(string message, bool followsNotifications = true)
@@ -830,7 +838,7 @@ namespace RightDock
                 Style = (Style)FindResource("SoundCombo"),
                 Width = 168,
             };
-            sizeCombo.Items.Add("Default · " + AppSettings.NormalizeIconSize(_settings.IconSize) + " px");
+            sizeCombo.Items.Add("Default, " + AppSettings.NormalizeIconSize(_settings.IconSize) + " px");
             foreach (int size in AppSettings.IconSizeOptions) sizeCombo.Items.Add(IconSizeLabel(size));
 
             int sizeIndex = entry.State.IconSize > 0
@@ -905,6 +913,7 @@ namespace RightDock
             {
                 Owner = this,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                MaxHeight = MaxHeight,
             };
 
             if (picker.ShowDialog() == true)
@@ -1040,6 +1049,8 @@ namespace RightDock
             PageData.Visibility = index == 4 ? Visibility.Visible : Visibility.Collapsed;
             PageStartup.Visibility = index == 5 ? Visibility.Visible : Visibility.Collapsed;
 
+            UpdatePillHint();
+
             TabGeneral.Tag = index == 0 ? "1" : null;
             TabAppearance.Tag = index == 1 ? "1" : null;
             TabModules.Tag = index == 2 ? "1" : null;
@@ -1054,8 +1065,8 @@ namespace RightDock
             {
                 BackupInfo info = _backup.GetCurrentInfo();
                 DataSummaryText.Text = info.SchemaVersion > 0
-                    ? "SQLite · schema v" + info.SchemaVersion + " · " + BackupInfo.FormatBytes(info.DatabaseBytes)
-                        + " · " + info.TotalRows.ToString("N0") + " rows"
+                    ? "SQLite, version " + info.SchemaVersion + ", " + BackupInfo.FormatBytes(info.DatabaseBytes)
+                        + ", " + info.TotalRows.ToString("N0") + " rows"
                     : "Database unavailable" + (string.IsNullOrWhiteSpace(_services.Data.LastError)
                         ? "."
                         : ": " + _services.Data.LastError);
@@ -1075,8 +1086,8 @@ namespace RightDock
 
                 SetStatus(DataStatusText,
                     ok
-                        ? "Integrity check passed · schema v" + info.SchemaVersion + " · "
-                            + BackupInfo.FormatBytes(info.DatabaseBytes) + " · "
+                        ? "Integrity check passed. Version " + info.SchemaVersion + ", "
+                            + BackupInfo.FormatBytes(info.DatabaseBytes) + ", "
                             + info.TotalRows.ToString("N0") + " rows"
                         : "Integrity check failed: " + info.Integrity,
                     ok);
@@ -1124,7 +1135,7 @@ namespace RightDock
             {
                 BackupInfo info = _backup.CreateBackup(dialog.FileName);
                 SetStatus(BackupStatusText,
-                    "Backup created · " + info.Summary + " · " + Path.GetFileName(dialog.FileName), true);
+                    "Backup created: " + info.Summary + ", " + Path.GetFileName(dialog.FileName), true);
             }
             catch (Exception ex)
             {

@@ -12,13 +12,8 @@ using RightDock.Services;
 
 namespace RightDock.Modules.Prompts
 {
-    public partial class PromptsCompactView : UserControl
+    public partial class PromptsCompactView : UserControl, IPanelHeadline
     {
-        private static readonly Brush RowTitleBrush = ModuleUtil.Brush("#EEF1F6");
-        private static readonly Brush RowBodyBrush = ModuleUtil.Brush("#C3CAD6");
-        private static readonly Brush RowMetaBrush = ModuleUtil.Brush("#7D8798");
-        private static readonly Brush DividerBrush = ModuleUtil.Brush("#1AFFFFFF");
-
         private readonly PromptsModule _module;
         private readonly DispatcherTimer _statusTimer;
 
@@ -41,6 +36,19 @@ namespace RightDock.Modules.Prompts
 
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
+        }
+
+        public string Headline { get; private set; }
+
+        public string HeadlineDetail { get; private set; }
+
+        public event Action HeadlineChanged;
+
+        private void SetHeadline(string headline, string detail)
+        {
+            Headline = headline;
+            HeadlineDetail = detail;
+            HeadlineChanged?.Invoke();
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -72,8 +80,10 @@ namespace RightDock.Modules.Prompts
         {
             List<PromptItem> prompts = _module.Query();
 
-            CountText.Text = prompts.Count + (prompts.Count == 1 ? " prompt" : " prompts");
-            CountText.Visibility = prompts.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            SetHeadline(prompts.Count == 0
+                    ? "No prompts yet"
+                    : prompts.Count + (prompts.Count == 1 ? " prompt" : " prompts"),
+                prompts.Count == 0 ? "Keep the text you reuse in one place" : "Copy one, then paste it anywhere");
             EmptyText.Visibility = prompts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
             PromptPanel.Children.Clear();
@@ -87,88 +97,36 @@ namespace RightDock.Modules.Prompts
         {
             var stack = new StackPanel();
 
-            var head = new Grid();
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            head.Children.Add(new TextBlock
-            {
-                Text = prompt.DisplayTitle,
-                Foreground = RowTitleBrush,
-                FontSize = 12.5,
-                FontWeight = FontWeights.SemiBold,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-
-            var meta = new TextBlock
-            {
-                Text = ModuleUtil.FormatHistoryTime(prompt.UpdatedUtc),
-                Foreground = RowMetaBrush,
-                FontSize = 10,
-                Margin = new Thickness(8, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            Grid.SetColumn(meta, 1);
-            head.Children.Add(meta);
-
-            stack.Children.Add(head);
+            TextBlock title = PanelUi.Title(prompt.DisplayTitle);
+            title.FontWeight = FontWeights.SemiBold;
+            stack.Children.Add(title);
             stack.Children.Add(new TextBlock
             {
-                Text = PromptsModule.Preview(prompt.Body, 140),
-                Foreground = RowBodyBrush,
-                FontSize = 11,
-                Margin = new Thickness(0, 2, 0, 0),
+                Text = PromptsModule.Preview(prompt.Body, 160),
+                Foreground = Palette.TextSecondary,
+                FontSize = 11.5,
+                Margin = new Thickness(0, 3, 0, 0),
+                TextWrapping = TextWrapping.Wrap,
                 TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxHeight = 32,
             });
 
-            var actions = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Margin = new Thickness(0, 7, 0, 0),
-            };
-
-            var copy = BuildActionButton("Copy", prompt.DisplayTitle,
-                (Style)FindResource("MdGhostButton"), (_, __) => CopyPrompt(prompt));
-            copy.FontWeight = FontWeights.SemiBold;
+            bool armed = string.Equals(_pendingDeleteId, prompt.Id, StringComparison.Ordinal);
+            var actions = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+            Button copy = PanelUi.SoftButton(this, "Copy", "Copy the prompt text", "Copy prompt " + prompt.DisplayTitle,
+                () => CopyPrompt(prompt));
+            copy.HorizontalAlignment = HorizontalAlignment.Left;
             actions.Children.Add(copy);
 
-            actions.Children.Add(BuildActionButton("Edit", prompt.DisplayTitle,
-                (Style)FindResource("MdGhostButton"), (_, __) => OpenEditor(prompt), isEdit: true));
-
-            bool armed = string.Equals(_pendingDeleteId, prompt.Id, StringComparison.Ordinal);
-            actions.Children.Add(BuildActionButton(armed ? "Confirm delete" : "Delete", prompt.DisplayTitle,
-                (Style)FindResource("MdDangerButton"), (_, __) => DeleteFromList(prompt), isDelete: true));
-
+            var icons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            icons.Children.Add(PanelUi.IconButton(this, PanelUi.GlyphEdit, "Edit", "Edit prompt " + prompt.DisplayTitle,
+                () => OpenEditor(prompt)));
+            icons.Children.Add(PanelUi.DeleteButton(this, armed, "prompt " + prompt.DisplayTitle,
+                () => DeleteFromList(prompt)));
+            actions.Children.Add(icons);
             stack.Children.Add(actions);
 
-            return new Border
-            {
-                BorderBrush = DividerBrush,
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(0, 7, 0, 8),
-                Child = stack,
-            };
-        }
-
-        private Button BuildActionButton(string text, string promptTitle, Style style,
-            RoutedEventHandler handler, bool isEdit = false, bool isDelete = false)
-        {
-            var button = new Button
-            {
-                Style = style,
-                Content = text,
-                FontSize = 10.5,
-                Margin = new Thickness(0, 0, 10, 0),
-                Padding = new Thickness(2, 1, 2, 1),
-            };
-            if (isDelete) button.Margin = new Thickness(0);
-
-            string verb = isDelete ? "Delete prompt " : (isEdit ? "Edit prompt " : "Copy prompt ");
-            AutomationProperties.SetName(button, verb + promptTitle);
-
-            button.Click += handler;
-            return button;
+            return PanelUi.Card(stack);
         }
 
         private void CopyPrompt(PromptItem prompt)
@@ -209,7 +167,7 @@ namespace RightDock.Modules.Prompts
             _editingId = prompt.Id;
             _editorDeleteArmed = false;
 
-            EditorTitle.Text = "EDIT PROMPT";
+            EditorTitle.Text = "Edit prompt";
             TitleInput.Text = prompt.Title ?? string.Empty;
             BodyInput.Text = prompt.Body ?? string.Empty;
             DeleteButton.Content = "Delete";
@@ -229,7 +187,7 @@ namespace RightDock.Modules.Prompts
             _editingId = null;
             _editorDeleteArmed = false;
 
-            EditorTitle.Text = "NEW PROMPT";
+            EditorTitle.Text = "New prompt";
             TitleInput.Text = string.Empty;
             BodyInput.Text = string.Empty;
             DeleteButton.Content = "Delete";
@@ -301,10 +259,7 @@ namespace RightDock.Modules.Prompts
 
         private void ShowStatus(string text, bool error = false)
         {
-            StatusText.Text = text;
-            StatusText.Foreground = error
-                ? ModuleUtil.Brush("#FF6B78")
-                : ModuleUtil.Brush("#1FD8A0");
+            PanelUi.SetStatus(StatusText, text, error);
             StatusText.Visibility = Visibility.Visible;
 
             _statusTimer.Stop();

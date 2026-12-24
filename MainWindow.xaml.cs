@@ -15,6 +15,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using RightDock.Data;
 using RightDock.Modules;
+using RightDock.Services;
 
 namespace RightDock
 {
@@ -77,8 +78,8 @@ namespace RightDock
 
             _iconColor = ParseIconColor(_settings.IconColor);
             _iconBrush = CreateFrozenBrush(_iconColor);
-            _iconSize = AppSettings.NormalizeIconSize(_settings.IconSize);
             CaptureDefaultDockLook();
+            ApplyDockWidth();
             ApplyDockColor(_settings.DockColor);
             RebuildButtons();
             RebuildModuleButtons();
@@ -121,12 +122,15 @@ namespace RightDock
             _appBarCallbackMessage = NativeMethods.RegisterWindowMessage("RightDock_AppBarCallback");
             _hwndSource = HwndSource.FromHwnd(_hwnd);
             _hwndSource.AddHook(WndProc);
-            _appBar = new AppBarDock(_hwnd, _appBarCallbackMessage);
+            _appBar = new AppBarDock(_hwnd, _appBarCallbackMessage)
+            {
+                Width = AppSettings.NormalizeDockWidth(_settings.DockWidth),
+            };
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
-            _dpiScale = GetDpiScale();
+            _dpiScale = ScreenFit.Primary().Scale;
 
             if (_appBar.Reserve(_dpiScale))
             {
@@ -197,7 +201,6 @@ namespace RightDock
             }
             else if (msg == NativeMethods.WM_DPICHANGED)
             {
-                _dpiScale = (wParam.ToInt32() & 0xFFFF) / 96.0;
                 RefreshGeometry();
             }
             else if (msg == NativeMethods.WM_POWERBROADCAST)
@@ -229,8 +232,12 @@ namespace RightDock
 
         private void RefreshGeometry()
         {
-            if (_closing || !_dockShown) return;
-            if (!_appBar.Reserve(_dpiScale)) return;
+            if (_closing) return;
+
+            // Read from the monitor itself: the dock always sits on the main one, whose scaling
+            // can change while the window is still off-screen.
+            _dpiScale = ScreenFit.Primary().Scale;
+            if (!_dockShown || !_appBar.Reserve(_dpiScale)) return;
 
             NativeMethods.RECT r = _appBar.ReservedRect;
             SlideTo(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, hides: false, animate: false);
@@ -335,7 +342,7 @@ namespace RightDock
 
             int left = _appBar.MonitorRect.Right;
             int top = _currentHeight > 0 ? _currentTop : _appBar.MonitorRect.Top;
-            int width = _currentWidth > 0 ? _currentWidth : (int)Math.Round(50 * _dpiScale);
+            int width = _currentWidth > 0 ? _currentWidth : (int)Math.Round(_appBar.Width * _dpiScale);
             int height = _currentHeight > 0 ? _currentHeight : _appBar.MonitorRect.Bottom - _appBar.MonitorRect.Top;
 
             SlideTo(left, top, width, height, hides: true, animate: true);
@@ -398,49 +405,51 @@ namespace RightDock
             _appBar?.Unregister();
         }
 
-        private double GetDpiScale()
-        {
-            return VisualTreeHelper.GetDpi(this).DpiScaleX;
-        }
-
         private bool IsFullscreenOnDockMonitor()
         {
-            IntPtr foreground = NativeMethods.GetForegroundWindow();
-            if (foreground == IntPtr.Zero || foreground == _hwnd) return false;
+            return ScreenFit.IsFullscreenAppOn(
+                NativeMethods.MonitorFromWindow(_hwnd, NativeMethods.MONITOR_DEFAULTTONEAREST));
+        }
 
-            NativeMethods.GetWindowThreadProcessId(foreground, out uint pid);
-            if (pid == (uint)Environment.ProcessId) return false;
+        // ---- Dock width --------------------------------------------------------------------
 
-            var className = new StringBuilder(64);
-            NativeMethods.GetClassName(foreground, className, className.Capacity);
-            string name = className.ToString();
-            if (name == "Progman" || name == "WorkerW"
-                || name == "Shell_TrayWnd" || name == "Shell_SecondaryTrayWnd")
+        /// <summary>Sizes the buttons, icons and dividers for the chosen dock width.</summary>
+        private void ApplyDockWidth()
+        {
+            int width = AppSettings.NormalizeDockWidth(_settings.DockWidth);
+            int button = AppSettings.DockButtonSize(width);
+            double gap = (width - button) / 2.0;
+
+            _iconSize = AppSettings.FitIconSize(_settings.IconSize, width);
+            Resources["Dock.ButtonSize"] = (double)button;
+            Resources["Dock.IndicatorMargin"] = new Thickness(-Math.Min(4, gap - 1), 0, 0, 0);
+
+            double inset = Math.Min(11, Math.Round(width * 0.22));
+            ModulesDivider.Margin = new Thickness(inset, 8, inset, 8);
+            BottomDivider.Margin = new Thickness(inset, 0, inset, 8);
+            if (_appBar != null) _appBar.Width = width;
+        }
+
+        private void OnDockWidthChanged()
+        {
+            ApplyDockWidth();
+            RebuildButtons();
+            RebuildModuleButtons();
+            RefreshGeometry();
+        }
+
+        /// <summary>Opens a dialog just left of the dock, inside the usable part of its screen.</summary>
+        private void PlaceBesideDock(Window window)
+        {
+            ScreenFit.Area area = ScreenFit.Primary();
+            window.MaxHeight = area.Height - 12;
+            window.MaxWidth = area.Width - 12;
+            window.Loaded += (_, __) => ScreenFit.Place(window, area, () =>
             {
-                return false;
-            }
-
-            // Fullscreen videos and players are borderless; maximized windows keep a caption.
-            long style = NativeMethods.GetWindowLongPtr(foreground, NativeMethods.GWL_STYLE).ToInt64();
-            if ((style & NativeMethods.WS_CAPTION) != 0) return false;
-
-            if (!NativeMethods.GetWindowRect(foreground, out NativeMethods.RECT rect)) return false;
-
-            IntPtr monitor = NativeMethods.MonitorFromWindow(foreground, NativeMethods.MONITOR_DEFAULTTONEAREST);
-            if (monitor != NativeMethods.MonitorFromWindow(_hwnd, NativeMethods.MONITOR_DEFAULTTONEAREST))
-            {
-                return false;
-            }
-
-            var info = new NativeMethods.MONITORINFO { cbSize = Marshal.SizeOf<NativeMethods.MONITORINFO>() };
-            if (!NativeMethods.GetMonitorInfo(monitor, ref info)) return false;
-
-            const int tolerance = 2;
-            NativeMethods.RECT bounds = info.rcMonitor;
-            return rect.Left <= bounds.Left + tolerance
-                && rect.Top <= bounds.Top + tolerance
-                && rect.Right >= bounds.Right - tolerance
-                && rect.Bottom >= bounds.Bottom - tolerance;
+                double dockLeft = (_currentLeft - area.Work.Left) / area.Scale;
+                ScreenFit.MoveTo(window, area, dockLeft - window.ActualWidth - 4,
+                    (area.Height - window.ActualHeight) / 2);
+            });
         }
 
         private void RebuildButtons()
@@ -493,7 +502,7 @@ namespace RightDock
                     ? _iconBrush
                     : CreateFrozenBrush(ParseIconColor(entry.State.IconColor));
                 int iconSize = entry.State.IconSize > 0
-                    ? AppSettings.NormalizeIconSize(entry.State.IconSize)
+                    ? AppSettings.FitIconSize(entry.State.IconSize, _settings.DockWidth)
                     : _iconSize;
 
                 FrameworkElement icon = IconRepository.CreateIconElement(iconKey, iconSize, iconBrush);
@@ -624,11 +633,7 @@ namespace RightDock
                 Owner = this,
                 WindowStartupLocation = WindowStartupLocation.Manual,
             };
-
-            Rect work = SystemParameters.WorkArea;
-            picker.Left = Math.Max(work.Left + 8, Left - picker.Width - 14);
-            picker.Top = Math.Max(work.Top + 8,
-                Math.Min(Top + (ActualHeight - picker.Height) / 2, work.Bottom - picker.Height - 8));
+            PlaceBesideDock(picker);
 
             _modalDepth++;
             try
@@ -707,11 +712,7 @@ namespace RightDock
                 WindowStartupLocation = WindowStartupLocation.Manual,
                 InitialModuleId = moduleId,
             };
-
-            Rect work = SystemParameters.WorkArea;
-            settings.Left = Math.Max(work.Left + 8, Left - settings.Width - 14);
-            settings.Top = Math.Max(work.Top + 8,
-                Math.Min(Top + (ActualHeight - settings.Height) / 2, work.Bottom - settings.Height - 8));
+            PlaceBesideDock(settings);
 
             settings.AutoHideChanged += enabled =>
             {
@@ -737,10 +738,11 @@ namespace RightDock
             };
 
             settings.DockColorChanged += ApplyDockColor;
+            settings.DockWidthChanged += OnDockWidthChanged;
 
             settings.IconSizeChanged += size =>
             {
-                _iconSize = AppSettings.NormalizeIconSize(size);
+                _iconSize = AppSettings.FitIconSize(size, _settings.DockWidth);
                 RebuildButtons();
                 RebuildModuleButtons();
             };
@@ -766,7 +768,7 @@ namespace RightDock
         {
             _defaultDockBackground = DockShell.Background;
             _defaultDockLine = DockShell.BorderBrush;
-            foreach (Button button in new[] { AddButton, SettingsButton, CloseButton })
+            foreach (Button button in new[] { AddButton, SettingsButton, MinimizeButton, CloseButton })
             {
                 if (button.Content is TextBlock glyph) _defaultGlyphBrushes[glyph] = glyph.Foreground;
             }
@@ -854,6 +856,11 @@ namespace RightDock
 
             _keepShownUntilHover = true;
             _hideDeadline = DateTime.MaxValue;
+        }
+
+        private void MinimizeButton_Click(object sender, RoutedEventArgs e)
+        {
+            MinimizeToTray();
         }
 
         private void CloseButton_Click(object sender, RoutedEventArgs e)

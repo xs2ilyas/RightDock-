@@ -5,7 +5,7 @@
         Width="440" Height="640"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="Manual"
-        FontFamily="Segoe UI Variable Text, Segoe UI"
+        FontFamily="{StaticResource Rd.Font}"
         TextOptions.TextFormattingMode="Display"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
 
@@ -63,7 +63,7 @@
 
         <Style x:Key="LinkButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#1FD8A0"/>
+            <Setter Property="Foreground" Value="{StaticResource Rd.Accent}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Template">
@@ -77,7 +77,7 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Foreground" Value="#46E3B4"/>
+                    <Setter Property="Foreground" Value="{StaticResource Rd.AccentHover}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>

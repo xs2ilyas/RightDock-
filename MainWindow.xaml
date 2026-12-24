@@ -51,6 +51,13 @@
                     <TextBlock Text="&#xE713;" FontFamily="{StaticResource Rd.Icons}" FontSize="15"
                                Foreground="#B4BDCB"/>
                 </Button>
+                <Button x:Name="MinimizeButton" Style="{StaticResource DockButton}"
+                        AutomationProperties.Name="Minimize to tray"
+                        ToolTip="Minimize to tray" ToolTipService.Placement="Left"
+                        Margin="0,3,0,0" Click="MinimizeButton_Click">
+                    <TextBlock Text="&#xE921;" FontFamily="{StaticResource Rd.Icons}" FontSize="13"
+                               Foreground="#B4BDCB"/>
+                </Button>
                 <Button x:Name="CloseButton" Style="{StaticResource DockButton}"
                         AutomationProperties.Name="Close dock"
                         ToolTip="Close dock" ToolTipService.Placement="Left"

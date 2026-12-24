@@ -250,6 +250,9 @@
     </Window.Resources>
 
     <Grid x:Name="Root" Margin="14">
+        <Grid.LayoutTransform>
+            <ScaleTransform x:Name="Fit"/>
+        </Grid.LayoutTransform>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="Auto"/>
@@ -259,7 +262,8 @@
         <Border x:Name="SettingsPanel" Grid.Column="0" Style="{StaticResource PanelShell}"
                 Width="318" Margin="0,0,10,0" VerticalAlignment="Top" CornerRadius="16"
                 Visibility="Collapsed" AutomationProperties.AutomationId="FocusSettingsPanel">
-            <StackPanel Margin="20,16,16,20">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,4,4,4">
+            <StackPanel Margin="20,12,12,16">
                 <Grid>
                     <TextBlock Text="Settings" FontFamily="{StaticResource Rd.FontDisplay}" FontSize="17"
                                FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -412,7 +416,21 @@
 
                 <Border Height="1" Background="{StaticResource Rd.Divider}" Margin="0,16,0,14"/>
 
-                <Grid Margin="0,0,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <ToggleButton x:Name="AskToggle" Style="{StaticResource MdToggleSwitch}"
+                                  AutomationProperties.Name="Show a message when time is up"
+                                  Click="Ask_Click"/>
+                    <TextBlock Grid.Column="1" Text="Show a message when time is up" Margin="12,0,0,0"
+                               Style="{StaticResource SettingLabel}"/>
+                </Grid>
+                <TextBlock x:Name="AskHint" Style="{StaticResource MdCaption}" Margin="0,7,0,0"
+                           Text="It stays on screen, and the next session waits for your click."/>
+
+                <Grid x:Name="AutoBreakRow" Margin="0,14,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
@@ -424,7 +442,7 @@
                                Style="{StaticResource SettingLabel}"/>
                 </Grid>
 
-                <Grid Margin="0,12,0,0">
+                <Grid x:Name="AutoFocusRow" Margin="0,12,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
@@ -448,13 +466,14 @@
                                Style="{StaticResource SettingLabel}"/>
                 </Grid>
             </StackPanel>
+            </ScrollViewer>
         </Border>
 
         <!-- ============ Full timer panel ============ -->
         <Border x:Name="FullPanel" Grid.Column="1" Style="{StaticResource PanelShell}" Width="346"
                 CornerRadius="18" VerticalAlignment="Top"
                 MouseLeftButtonDown="Panel_MouseLeftButtonDown">
-            <Grid Margin="16,14,14,18">
+            <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
@@ -462,53 +481,65 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- Header -->
-                <Grid>
+                <!-- Painted header: mint while focusing, blue on a break -->
+                <Border CornerRadius="17,17,0,0" Background="{DynamicResource Rd.Accent}"/>
+                <Grid ClipToBounds="True" IsHitTestVisible="False">
+                    <ContentControl x:Name="HeaderMark" Opacity="0.16" HorizontalAlignment="Right"
+                                    VerticalAlignment="Bottom" Margin="0,0,-20,-44" Focusable="False"
+                                    RenderTransformOrigin="0.5,0.5">
+                        <ContentControl.RenderTransform>
+                            <RotateTransform Angle="-12"/>
+                        </ContentControl.RenderTransform>
+                    </ContentControl>
+                </Grid>
+                <Grid Margin="18,13,12,16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
-                    <Border Width="30" Height="30" CornerRadius="15" VerticalAlignment="Center">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Offset="0" Color="#2BE3AE"/>
-                                <GradientStop Offset="1" Color="#14B386"/>
-                            </LinearGradientBrush>
-                        </Border.Background>
-                        <TextBlock Text="&#xE916;" FontFamily="{StaticResource Rd.Icons}" FontSize="14"
-                                   Foreground="{StaticResource Rd.OnAccent}" FontWeight="Bold"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-
-                    <TextBlock Grid.Column="1" Text="Focus" FontFamily="{StaticResource Rd.FontDisplay}"
-                               FontSize="16" FontWeight="SemiBold" Margin="11,0,0,1" VerticalAlignment="Center"/>
+                    <ContentControl x:Name="HeaderIcon" Width="16" Height="16" Margin="0,0,8,0"
+                                    VerticalAlignment="Center" Focusable="False"/>
+                    <TextBlock Grid.Column="1" Text="Focus" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{DynamicResource Rd.OnAccent}" VerticalAlignment="Center"/>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="SettingsButton" Style="{StaticResource HeaderButton}" Tag="outline"
+                        <Button x:Name="SettingsButton" Style="{StaticResource MdHeaderButton}"
                                 Click="Settings_Click" ToolTip="Timer settings"
                                 AutomationProperties.Name="Timer settings">
-                            <TextBlock Text="&#xE713;" Style="{StaticResource Glyph}" FontSize="15"/>
+                            <TextBlock Text="&#xE713;" Style="{StaticResource Glyph}" FontSize="14"/>
                         </Button>
-                        <Button x:Name="PinButton" Style="{StaticResource HeaderButton}" Tag="outline"
-                                Margin="6,0,0,0" Click="Pin_Click"
+                        <Button x:Name="PinButton" Style="{StaticResource MdHeaderButton}"
+                                Margin="2,0,0,0" Click="Pin_Click"
                                 AutomationProperties.Name="Keep on top">
-                            <TextBlock x:Name="PinGlyph" Text="&#xE718;" Style="{StaticResource Glyph}" FontSize="14"/>
+                            <TextBlock x:Name="PinGlyph" Text="&#xE718;" Style="{StaticResource Glyph}" FontSize="13"/>
                         </Button>
-                        <Button Style="{StaticResource HeaderButton}" Margin="6,0,0,0" Click="Minimize_Click"
+                        <Button Style="{StaticResource MdHeaderButton}" Margin="2,0,0,0" Click="Minimize_Click"
                                 ToolTip="Compact mode" AutomationProperties.Name="Compact mode">
                             <TextBlock Text="&#xE921;" Style="{StaticResource Glyph}" FontSize="12"/>
                         </Button>
-                        <Button Style="{StaticResource HeaderButton}" Margin="2,0,0,0" Click="Close_Click"
+                        <Button Style="{StaticResource MdHeaderButton}" Margin="2,0,0,0" Click="Close_Click"
                                 ToolTip="Close" AutomationProperties.Name="Close timer">
                             <TextBlock Text="&#xE711;" Style="{StaticResource Glyph}" FontSize="12"/>
                         </Button>
                     </StackPanel>
+
+                    <TextBlock x:Name="TodayText" Grid.Row="1" Grid.ColumnSpan="3" Margin="0,9,8,0" Text="Ready to focus"
+                               Foreground="{DynamicResource Rd.OnAccent}" FontFamily="{StaticResource Rd.FontDisplay}"
+                               FontSize="25" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="TodayDetail" Grid.Row="2" Grid.ColumnSpan="3" Margin="1,1,8,0"
+                               Foreground="{DynamicResource Rd.OnAccent}" Opacity="0.82" FontSize="12"
+                               TextTrimming="CharacterEllipsis"/>
                 </Grid>
 
                 <!-- Ring -->
-                <Grid Grid.Row="1" Width="226" Height="226" Margin="0,18,0,0" HorizontalAlignment="Center">
+                <Grid Grid.Row="1" Width="226" Height="226" Margin="0,20,0,0" HorizontalAlignment="Center">
                     <focus:ProgressRing x:Name="Ring" Thickness="13" Value="1"
                                         TrackBrush="#222A36" RingBrush="{StaticResource Rd.Accent}"/>
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -569,20 +600,15 @@
                 </StackPanel>
 
                 <!-- Footer -->
-                <Border Grid.Row="3" Margin="0,20,0,0" Padding="12,9" CornerRadius="11"
-                        Background="{StaticResource Rd.Card}" BorderBrush="{StaticResource Rd.Border}"
-                        BorderThickness="1">
+                <Border Grid.Row="3" Margin="16,20,16,16" Padding="14,9" CornerRadius="12"
+                        Background="{StaticResource Rd.Card}">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="TodayText" Text="Today · 0 min" FontSize="12"
-                                       Foreground="{StaticResource Rd.Text}" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock x:Name="NextText" FontSize="10.5" Margin="0,2,0,0"
-                                       Foreground="{StaticResource Rd.TextMuted}" TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
+                        <TextBlock x:Name="NextText" FontSize="12.5" VerticalAlignment="Center"
+                                   Foreground="{StaticResource Rd.TextSecondary}" TextTrimming="CharacterEllipsis"/>
                         <Button Grid.Column="1" Style="{StaticResource MdGhostButton}" VerticalAlignment="Center"
                                 Click="History_Click" Margin="8,0,0,0" AutomationProperties.Name="Open focus history">
                             <StackPanel Orientation="Horizontal">

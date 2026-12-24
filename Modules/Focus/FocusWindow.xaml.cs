@@ -38,6 +38,7 @@ namespace RightDock.Modules.Focus
         private string _appliedFont;
         private string _appliedColor;
         private bool? _appliedVertical;
+        private bool? _paintedBreak;
         private Brush _clockBrush = Palette.Text;
         private Button _customSwatch;
         private bool _applyingClock;
@@ -70,6 +71,11 @@ namespace RightDock.Modules.Focus
             };
             ClockColorIcon.Content = IconRepository.CreateIconElement("lucide:palette", 18, Palette.TextSecondary);
 
+            HeaderIcon.Content = IconRepository.CreateIconElement("lucide:timer", 16, ModuleAccent.Focus.Ink);
+            FrameworkElement mark = IconRepository.CreateIconElement("lucide:timer", 128, ModuleAccent.Focus.Ink);
+            if (mark is System.Windows.Shapes.Shape shape) shape.StrokeThickness = 128 / 13.0;
+            HeaderMark.Content = mark;
+
             BuildColorSwatches();
             BuildDurationCombos();
             BuildRingtoneCombo();
@@ -80,7 +86,47 @@ namespace RightDock.Modules.Focus
             _module.Changed += Refresh;
             SizeChanged += (_, __) => KeepAnchored();
             PreviewKeyDown += OnPreviewKeyDown;
-            Closed += (_, __) => _module.Changed -= Refresh;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+            Closed += (_, __) =>
+            {
+                _module.Changed -= Refresh;
+                Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+            };
+        }
+
+        protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+        {
+            base.OnDpiChanged(oldDpi, newDpi);
+            Dispatcher.BeginInvoke(new Action(Refit));
+        }
+
+        private void OnDisplayChanged(object sender, EventArgs e)
+        {
+            Dispatcher.BeginInvoke(new Action(Refit));
+        }
+
+        private void Refit()
+        {
+            if (!IsVisible) return;
+            FitTo(ScreenFit.For(this));
+            UpdateLayout();
+            KeepAnchored();
+        }
+
+        /// <summary>Keeps the whole panel on small screens: settings scroll, the rest shrinks.</summary>
+        internal void FitTo(ScreenFit.Area area)
+        {
+            FitTo(area.Width, area.Height);
+        }
+
+        internal void FitTo(double workWidth, double workHeight)
+        {
+            const double shadow = 2 * EdgeMargin;
+            double width = (SettingsPanel.Visibility == Visibility.Visible ? 346 + 328 : 346) + shadow;
+            double factor = _compact ? 1 : ScreenFit.ShrinkToFit(width, 536 + shadow, workWidth, workHeight);
+            Fit.ScaleX = factor;
+            Fit.ScaleY = factor;
+            SettingsPanel.MaxHeight = Math.Max(260, workHeight / factor - shadow);
         }
 
         internal bool IsCompact => _compact;
@@ -96,10 +142,11 @@ namespace RightDock.Modules.Focus
             if (!IsVisible)
             {
                 ResolveAnchor(anchor);
+                FitTo(ScreenFit.Primary());
                 Show();
-                UpdateLayout();
-                KeepAnchored();
             }
+
+            Refit();
 
             Activate();
         }
@@ -111,6 +158,7 @@ namespace RightDock.Modules.Focus
             CompactPanel.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
             if (compact) SetSettingsOpen(false);
             Refresh();
+            Refit();
         }
 
         // ---- Placement -------------------------------------------------------------------
@@ -125,8 +173,6 @@ namespace RightDock.Modules.Focus
                 _anchorTop = _settings.FocusWindowTop;
                 return;
             }
-
-            Rect work = SystemParameters.WorkArea;
 
             if (anchor != null && anchor.IsVisible)
             {
@@ -144,8 +190,9 @@ namespace RightDock.Modules.Focus
                 }
             }
 
-            _anchorRight = work.Right - 64;
-            _anchorTop = work.Top + 72;
+            ScreenFit.Area area = ScreenFit.Primary();
+            _anchorRight = area.Work.Right / area.Scale - 4;
+            _anchorTop = area.Work.Top / area.Scale + 72;
         }
 
         private void KeepAnchored()
@@ -155,11 +202,19 @@ namespace RightDock.Modules.Focus
             double width = ActualWidth;
             double height = ActualHeight;
             if (width <= 0 || height <= 0) return;
+            double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
 
-            double minLeft = SystemParameters.VirtualScreenLeft - EdgeMargin;
-            double maxRight = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth + EdgeMargin;
-            double minTop = SystemParameters.VirtualScreenTop - EdgeMargin;
-            double maxBottom = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight + EdgeMargin;
+            // Measured on the monitor the window is on, so an anchor saved on a bigger or
+            // unplugged screen still lands somewhere visible.
+            ScreenFit.Area area = ScreenFit.FromPoint(new NativeMethods.POINT
+            {
+                X = (int)((_anchorRight.Value - width / 2) * scale),
+                Y = (int)((_anchorTop.Value + height / 2) * scale),
+            });
+            double minLeft = area.Monitor.Left / scale - EdgeMargin;
+            double maxRight = area.Monitor.Right / scale + EdgeMargin;
+            double minTop = area.Monitor.Top / scale - EdgeMargin;
+            double maxBottom = (_compact ? area.Monitor.Bottom : area.Work.Bottom) / scale + EdgeMargin;
 
             double right = Math.Min(_anchorRight.Value, maxRight);
             double left = Math.Max(minLeft, right - width);
@@ -225,7 +280,7 @@ namespace RightDock.Modules.Focus
             string clock = ModuleUtil.FormatClock(_module.RemainingSeconds);
 
             string phaseLabel = ringing ? "Time's up"
-                : _module.IsPaused ? phase + " · paused"
+                : _module.IsPaused ? phase + " paused"
                 : phase;
 
             ApplyClockStyle();
@@ -242,6 +297,11 @@ namespace RightDock.Modules.Focus
             TimeDigits.Opacity = timeOpacity;
 
             Brush ringBrush = isBreak ? BreakRingBrush : FocusRingBrush;
+            if (_paintedBreak != isBreak)
+            {
+                _paintedBreak = isBreak;
+                (isBreak ? ModuleAccent.Break : ModuleAccent.Focus).ApplyTo(FullPanel.Resources);
+            }
             Ring.RingBrush = ringBrush;
             UpdateRing();
 
@@ -262,20 +322,24 @@ namespace RightDock.Modules.Focus
             CompactTimeDigits.Opacity = timeOpacity;
             CompactPlayIcon.Visibility = PlayIcon.Visibility;
             CompactPauseIcon.Visibility = PauseIcon.Visibility;
-            CompactPlayButton.ToolTip = phaseLabel + " · " + playName;
+            CompactPlayButton.ToolTip = phaseLabel + ", " + playName.ToLowerInvariant();
             AutomationProperties.SetName(CompactPlayButton, playName);
             CompactRing.RingBrush = ringBrush;
 
             FocusStatsSummary();
 
-            Title = clock + " · " + phase;
+            Title = clock + " " + phase.ToLowerInvariant();
         }
 
         private void FocusStatsSummary()
         {
             int sessions = _module.Stats.TodaySessions;
-            TodayText.Text = "Today · " + sessions + (sessions == 1 ? " session" : " sessions")
-                + " · " + ModuleUtil.FormatMinutes(_module.Stats.TodaySeconds);
+            TodayText.Text = _module.Stats.TodaySeconds > 0
+                ? ModuleUtil.FormatMinutes(_module.Stats.TodaySeconds) + " today"
+                : _module.Phase == FocusPhase.Break ? "Take a break" : "Ready to focus";
+            TodayDetail.Text = sessions == 0
+                ? "No sessions yet today"
+                : sessions + (sessions == 1 ? " focus session" : " focus sessions") + " finished";
 
             if (_module.Phase == FocusPhase.Focus && !string.IsNullOrWhiteSpace(_module.TaskTitle))
             {
@@ -581,6 +645,11 @@ namespace RightDock.Modules.Focus
                 SelectMinutes(FocusCombo, _settings.FocusMinutes);
                 SelectMinutes(BreakCombo, _settings.BreakMinutes);
                 if (!RingtonePicker.Select(RingtoneCombo, _settings.FocusSound)) BuildRingtoneCombo();
+                bool ask = _settings.FocusAskNext;
+                AskToggle.IsChecked = ask;
+                AskHint.Visibility = ask ? Visibility.Visible : Visibility.Collapsed;
+                AutoBreakRow.Visibility = ask ? Visibility.Collapsed : Visibility.Visible;
+                AutoFocusRow.Visibility = AutoBreakRow.Visibility;
                 AutoBreakToggle.IsChecked = _settings.AutoStartBreak;
                 AutoFocusToggle.IsChecked = _settings.AutoStartFocus;
                 StartupToggle.IsChecked = StartupRegistration.IsEnabled();
@@ -594,8 +663,9 @@ namespace RightDock.Modules.Focus
         private void SetSettingsOpen(bool open)
         {
             SettingsPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-            SettingsButton.Tag = open ? "on" : "outline";
+            SettingsButton.Tag = open ? "on" : null;
             if (open) SyncSettings();
+            Refit();
         }
 
         private void Settings_Click(object sender, RoutedEventArgs e)
@@ -670,6 +740,13 @@ namespace RightDock.Modules.Focus
             }
 
             _module.PreviewRingtone(_settings?.FocusSound);
+        }
+
+        private void Ask_Click(object sender, RoutedEventArgs e)
+        {
+            if (_syncing) return;
+            _module.SetAskNext(AskToggle.IsChecked == true);
+            SyncSettings();
         }
 
         private void AutoBreak_Click(object sender, RoutedEventArgs e)

@@ -1,166 +1,257 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
 using RightDock.Services;
 
 namespace RightDock.Modules.SmartClipboard
 {
+    /// <summary>Clipboard and typing settings. Every change is saved as it is made.</summary>
     public partial class SmartClipboardSettingsView : UserControl
     {
+        private const string Sample =
+            "Thanks for your message. I checked the order this morning, and it will be ready on Friday.";
+
         private static readonly int[] HistoryLimits = { 25, 50, 100 };
-        private static readonly int[] SpeedValues = { 10, 30, 50, 80, 120, 200 };
 
-        private static readonly string[] DelayLabels =
+        private static readonly (string Name, int WordsPerMinute)[] Speeds =
         {
-            "1 second", "2 seconds", "3 seconds", "4 seconds", "5 seconds",
+            ("Slow", 30), ("Relaxed", 45), ("Natural", 60), ("Fast", 100), ("Very fast", 160), ("Fastest", 240),
         };
 
-        private static readonly string[] SpeedLabels =
+        private static readonly (string Name, string Level)[] MistakeLevels =
         {
-            "10 ms", "30 ms", "50 ms", "80 ms", "120 ms", "200 ms",
+            ("None", TypingTiming.MistakesOff), ("A few", TypingTiming.MistakesFew),
+            ("Some", TypingTiming.MistakesSome), ("Many", TypingTiming.MistakesMany),
         };
 
-        private static readonly string[] IntensityLabels = { "Low", "Medium", "High" };
+        /// <summary>Null means perfectly even.</summary>
+        private static readonly (string Name, string Intensity)[] Rhythms =
+        {
+            ("Even", null), ("Light", "low"), ("Medium", "medium"), ("Lively", "high"),
+        };
 
         private readonly SmartClipboardModule _module;
-        private bool _loading;
+        private readonly DispatcherTimer _sampleTimer = new DispatcherTimer(DispatcherPriority.Render);
+        private readonly Stopwatch _sampleClock = new Stopwatch();
+        private readonly StringBuilder _sampleBuffer = new StringBuilder();
+        private List<Keystroke> _samplePlan;
+        private int _sampleIndex;
+        private long _sampleDue;
+        private bool _loading = true;
 
         internal SmartClipboardSettingsView(SmartClipboardModule module)
         {
             _module = module;
             InitializeComponent();
 
-            HistoryLimitCombo.ItemsSource = HistoryLimits;
-            DelayCombo.ItemsSource = DelayLabels;
-            SpeedCombo.ItemsSource = SpeedLabels;
-            IntensityCombo.ItemsSource = IntensityLabels;
-            HotkeyCombo.ItemsSource = SmartClipboardDefaults.Hotkeys;
+            foreach (int limit in HistoryLimits) HistoryLimitCombo.Items.Add(limit + " items");
+            for (int seconds = 1; seconds <= 5; seconds++)
+            {
+                DelayCombo.Items.Add(seconds + (seconds == 1 ? " second" : " seconds"));
+            }
+            foreach ((string name, int speed) in Speeds) SpeedCombo.Items.Add(name + ", " + speed + " words a minute");
+            SpeedCombo.Items.Add("Custom…");
+            foreach ((string name, _) in MistakeLevels) MistakesCombo.Items.Add(name);
+            foreach ((string name, _) in Rhythms) RhythmCombo.Items.Add(name);
+            foreach (HotkeyOption option in SmartClipboardDefaults.Hotkeys) HotkeyCombo.Items.Add(option.Label);
+            SampleText.Text = Sample;
 
+            _sampleTimer.Tick += OnSampleTick;
             Loaded += (_, __) => LoadFromConfig();
+            Unloaded += (_, __) => StopSample();
         }
 
         private void LoadFromConfig()
         {
             _loading = true;
-
             SmartClipboardConfig config = _module.Config;
 
-            MonitorChip.IsChecked = config.MonitoringEnabled;
-            HotkeyChip.IsChecked = config.HotkeyEnabled;
-            RandomChip.IsChecked = config.RandomVariation;
-            PunctuationChip.IsChecked = config.PunctuationPauses;
-            ParagraphChip.IsChecked = config.ParagraphPauses;
-            PreviewsChip.IsChecked = config.ShowPreviews;
-            TimestampsChip.IsChecked = config.ShowTimestamps;
-
-            ExclusionsInput.Text = string.Join(Environment.NewLine, config.ExcludedApps ?? new System.Collections.Generic.List<string>());
+            MonitorToggle.IsChecked = config.MonitoringEnabled;
+            HotkeyToggle.IsChecked = config.HotkeyEnabled;
+            PunctuationToggle.IsChecked = config.PunctuationPauses;
+            ParagraphToggle.IsChecked = config.ParagraphPauses;
+            NaturalToggle.IsChecked = config.NaturalPauses;
+            PreviewsToggle.IsChecked = config.ShowPreviews;
+            TimestampsToggle.IsChecked = config.ShowTimestamps;
+            ExclusionsInput.Text = string.Join(Environment.NewLine, config.ExcludedApps ?? new List<string>());
 
             int limitIndex = Array.IndexOf(HistoryLimits, config.HistoryLimit);
-            HistoryLimitCombo.SelectedIndex = limitIndex >= 0
-                ? limitIndex
-                : Array.IndexOf(HistoryLimits, 100);
+            HistoryLimitCombo.SelectedIndex = limitIndex >= 0 ? limitIndex : HistoryLimits.Length - 1;
+            DelayCombo.SelectedIndex = Math.Max(0, Math.Min(DelayCombo.Items.Count - 1, config.StartDelaySeconds - 1));
+            HotkeyCombo.SelectedIndex = Array.IndexOf(SmartClipboardDefaults.Hotkeys,
+                SmartClipboardDefaults.FindHotkey(config.Hotkey));
 
-            DelayCombo.SelectedIndex = Math.Max(0, Math.Min(DelayLabels.Length - 1,
-                config.StartDelaySeconds - 1));
+            int speedIndex = Array.FindIndex(Speeds,
+                speed => TypingTiming.IntervalForSpeed(speed.WordsPerMinute) == config.IntervalMs);
+            SpeedCombo.SelectedIndex = speedIndex >= 0 ? speedIndex : Speeds.Length;
+            ShowCustomSpeed(speedIndex < 0);
 
-            int speedIndex = Array.IndexOf(SpeedValues, config.IntervalMs);
-            SpeedCombo.SelectedIndex = speedIndex;
-
-            CustomSpeedInput.Text = config.IntervalMs.ToString(CultureInfo.InvariantCulture);
-
-            IntensityCombo.SelectedIndex = string.Equals(config.VariationIntensity, "low", StringComparison.OrdinalIgnoreCase)
-                ? 0
-                : string.Equals(config.VariationIntensity, "high", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
-
-            HotkeyCombo.SelectedItem = SmartClipboardDefaults.FindHotkey(config.Hotkey);
+            MistakesCombo.SelectedIndex = Math.Max(0,
+                Array.FindIndex(MistakeLevels, level => level.Level == config.TypingMistakes));
+            RhythmCombo.SelectedIndex = config.RandomVariation
+                ? Math.Max(1, Array.FindIndex(Rhythms, rhythm => rhythm.Intensity == config.VariationIntensity))
+                : 0;
 
             _loading = false;
-            UpdateShortcutSummary();
         }
 
-        private void SpeedCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        // ---- Saving --------------------------------------------------------------------------
+
+        private void Option_Changed(object sender, RoutedEventArgs e)
+        {
+            Save(_module.Config.IntervalMs);
+        }
+
+        private void Exclusions_LostFocus(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            Save(_module.Config.IntervalMs);
+        }
+
+        private void Save(int intervalMs)
+        {
+            if (_loading) return;
+
+            string intensity = Rhythms[Math.Max(0, RhythmCombo.SelectedIndex)].Intensity;
+            _module.SaveTypingSettings(
+                DelayCombo.SelectedIndex + 1,
+                intervalMs,
+                intensity != null,
+                intensity ?? _module.Config.VariationIntensity,
+                PunctuationToggle.IsChecked == true,
+                ParagraphToggle.IsChecked == true,
+                NaturalToggle.IsChecked == true,
+                MistakeLevels[Math.Max(0, MistakesCombo.SelectedIndex)].Level);
+
+            _module.SaveGeneralSettings(
+                MonitorToggle.IsChecked == true,
+                HistoryLimits[Math.Max(0, HistoryLimitCombo.SelectedIndex)],
+                HotkeyToggle.IsChecked == true,
+                SmartClipboardDefaults.Hotkeys[Math.Max(0, HotkeyCombo.SelectedIndex)].Key,
+                ExclusionsInput.Text);
+
+            _module.SaveInterfaceSettings(PreviewsToggle.IsChecked == true, TimestampsToggle.IsChecked == true);
+        }
+
+        // ---- Speed ---------------------------------------------------------------------------
+
+        private void Speed_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (_loading || SpeedCombo.SelectedIndex < 0) return;
 
-            int index = SpeedCombo.SelectedIndex;
-            if (index < SpeedValues.Length)
-            {
-                CustomSpeedInput.Text = SpeedValues[index].ToString(CultureInfo.InvariantCulture);
-            }
+            // Custom starts from the current speed; the number field takes it from there.
+            bool custom = SpeedCombo.SelectedIndex >= Speeds.Length;
+            if (!custom) Save(TypingTiming.IntervalForSpeed(Speeds[SpeedCombo.SelectedIndex].WordsPerMinute));
+            ShowCustomSpeed(custom);
         }
 
-        private void SaveGeneral_Click(object sender, RoutedEventArgs e)
+        private void ShowCustomSpeed(bool show)
         {
-            int limit = HistoryLimitCombo.SelectedItem is int value ? value : 100;
-            HotkeyOption option = HotkeyCombo.SelectedItem as HotkeyOption
-                ?? SmartClipboardDefaults.Hotkeys[0];
-
-            _module.SaveGeneralSettings(
-                MonitorChip.IsChecked == true,
-                limit,
-                HotkeyChip.IsChecked == true,
-                option.Key,
-                ExclusionsInput.Text);
-
-            UpdateShortcutSummary();
-            ShowStatus(GeneralStatus, "General settings saved.", false);
+            CustomSpeedInput.Text = TypingTiming.SpeedForInterval(_module.Config.IntervalMs)
+                .ToString(CultureInfo.InvariantCulture);
+            CustomSpeedRow.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private void SaveTyping_Click(object sender, RoutedEventArgs e)
+        private void Slower_Click(object sender, RoutedEventArgs e)
         {
-            int delay = DelayCombo.SelectedIndex < 0 ? 1 : DelayCombo.SelectedIndex + 1;
+            StepSpeed(-1);
+        }
 
-            if (!int.TryParse(CustomSpeedInput.Text?.Trim(), NumberStyles.Integer,
-                    CultureInfo.InvariantCulture, out int interval))
+        private void Faster_Click(object sender, RoutedEventArgs e)
+        {
+            StepSpeed(1);
+        }
+
+        private void StepSpeed(int direction)
+        {
+            int interval = _module.Config.IntervalMs;
+            int speed = TypingTiming.SpeedForInterval(interval);
+            int next = TypingTiming.IntervalForSpeed(speed + direction * (speed < 100 ? 5 : 20));
+
+            // At very high speeds one step is less than a millisecond per key.
+            if (next == interval) next = TypingTiming.ClampInterval(interval - direction);
+            Save(next);
+            ShowCustomSpeed(true);
+        }
+
+        private void CustomSpeed_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter) return;
+            CommitCustomSpeed();
+            e.Handled = true;
+        }
+
+        private void CustomSpeed_LostFocus(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            CommitCustomSpeed();
+        }
+
+        private void CommitCustomSpeed()
+        {
+            string typed = CustomSpeedInput.Text?.Trim();
+            if (int.TryParse(typed, NumberStyles.Integer, CultureInfo.InvariantCulture, out int speed)
+                && speed != TypingTiming.SpeedForInterval(_module.Config.IntervalMs))
             {
-                ShowStatus(TypingStatus, "Enter a custom speed between 10 and 500 milliseconds.", true);
+                ApplyCustomSpeed(speed);
                 return;
             }
 
-            interval = TypingTiming.ClampInterval(interval);
-            CustomSpeedInput.Text = interval.ToString(CultureInfo.InvariantCulture);
-
-            string intensity = IntensityCombo.SelectedIndex == 0
-                ? "low"
-                : IntensityCombo.SelectedIndex == 2 ? "high" : "medium";
-
-            _module.SaveTypingSettings(
-                delay,
-                interval,
-                RandomChip.IsChecked == true,
-                intensity,
-                PunctuationChip.IsChecked == true,
-                ParagraphChip.IsChecked == true);
-
-            ShowStatus(TypingStatus, "Typing settings saved.", false);
+            ShowCustomSpeed(true);
         }
 
-        private void SaveInterface_Click(object sender, RoutedEventArgs e)
+        private void ApplyCustomSpeed(int wordsPerMinute)
         {
-            _module.SaveInterfaceSettings(
-                PreviewsChip.IsChecked == true,
-                TimestampsChip.IsChecked == true);
-
-            ShowStatus(InterfaceStatus, "Interface settings saved.", false);
+            Save(TypingTiming.IntervalForSpeed(wordsPerMinute));
+            ShowCustomSpeed(true);
         }
 
-        private void UpdateShortcutSummary()
-        {
-            HotkeyOption option = HotkeyCombo.SelectedItem as HotkeyOption
-                ?? SmartClipboardDefaults.Hotkeys[0];
+        // ---- Try it --------------------------------------------------------------------------
 
-            ShortcutSummary.Text = HotkeyChip.IsChecked == true
-                ? "The panel opens with " + option.Label
-                    + ". Esc closes an open panel, or stops a running typing job."
-                : "The keyboard shortcut is off. Open the panel from the dock. Esc still stops a running typing job.";
+        /// <summary>Plays the plan the typing engine would follow, on this page only.</summary>
+        private void Sample_Click(object sender, RoutedEventArgs e)
+        {
+            if (_samplePlan != null)
+            {
+                StopSample();
+                return;
+            }
+
+            _samplePlan = HumanTyping.Plan(Sample, _module.Config.TypingOptions(), new Random());
+            _sampleIndex = 0;
+            _sampleDue = 0;
+            _sampleBuffer.Clear();
+            SampleText.Text = string.Empty;
+            SampleButton.Content = "Stop";
+            _sampleClock.Restart();
+            _sampleTimer.Interval = TimeSpan.FromMilliseconds(15);
+            _sampleTimer.Start();
         }
 
-        private static void ShowStatus(TextBlock target, string text, bool error)
+        private void OnSampleTick(object sender, EventArgs e)
         {
-            target.Text = text;
-            target.Foreground = ModuleUtil.Brush(error ? "#FF6B78" : "#1FD8A0");
-            target.Visibility = Visibility.Visible;
+            while (_sampleIndex < _samplePlan.Count && _sampleClock.ElapsedMilliseconds >= _sampleDue)
+            {
+                Keystroke stroke = _samplePlan[_sampleIndex++];
+                if (stroke.Action == KeyAction.Character) _sampleBuffer.Append(stroke.Character);
+                else if (stroke.Action == KeyAction.Backspace && _sampleBuffer.Length > 0) _sampleBuffer.Length--;
+                _sampleDue += stroke.DelayMs;
+            }
+
+            SampleText.Text = _sampleBuffer.ToString();
+            if (_sampleIndex >= _samplePlan.Count) StopSample();
+        }
+
+        private void StopSample()
+        {
+            _sampleTimer.Stop();
+            _samplePlan = null;
+            SampleText.Text = Sample;
+            SampleButton.Content = "Try it";
         }
     }
 }

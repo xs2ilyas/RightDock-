@@ -20,7 +20,8 @@ namespace RightDock.Modules.SmartClipboard
 
         public int StartDelaySeconds { get; set; } = 1;
 
-        public int IntervalMs { get; set; } = 50;
+        /// <summary>Average time per character; 200 ms is about 60 words per minute.</summary>
+        public int IntervalMs { get; set; } = 200;
 
         public bool RandomVariation { get; set; } = true;
 
@@ -30,9 +31,29 @@ namespace RightDock.Modules.SmartClipboard
 
         public bool ParagraphPauses { get; set; } = true;
 
+        public bool NaturalPauses { get; set; } = true;
+
+        /// <summary>off, few, some or many; mistakes are always corrected.</summary>
+        public string TypingMistakes { get; set; } = TypingTiming.MistakesFew;
+
         public bool ShowPreviews { get; set; } = true;
 
         public bool ShowTimestamps { get; set; } = true;
+
+        internal TypingOptions TypingOptions()
+        {
+            return new TypingOptions
+            {
+                StartDelaySeconds = StartDelaySeconds,
+                IntervalMs = IntervalMs,
+                RandomVariation = RandomVariation,
+                VariationIntensity = VariationIntensity,
+                PunctuationPauses = PunctuationPauses,
+                ParagraphPauses = ParagraphPauses,
+                NaturalPauses = NaturalPauses,
+                Mistakes = TypingMistakes,
+            };
+        }
     }
 
     internal sealed class HotkeyOption
@@ -57,7 +78,7 @@ namespace RightDock.Modules.SmartClipboard
     {
         internal static readonly HotkeyOption[] Hotkeys =
         {
-            new HotkeyOption("Ctrl+Win", "Ctrl + Win (modifier-only)",
+            new HotkeyOption("Ctrl+Win", "Ctrl + Win",
                 (uint)NativeMethods.VK_CONTROL, (uint)NativeMethods.VK_LWIN),
             new HotkeyOption("Ctrl+Alt+V", "Ctrl + Alt + V",
                 (uint)NativeMethods.VK_CONTROL, (uint)NativeMethods.VK_MENU, 0x56),
@@ -88,6 +109,7 @@ namespace RightDock.Modules.SmartClipboard
             string intensity = (result.VariationIntensity ?? string.Empty).Trim().ToLowerInvariant();
             result.VariationIntensity = intensity == "low" || intensity == "high" ? intensity : "medium";
 
+            result.TypingMistakes = TypingTiming.NormalizeMistakes(result.TypingMistakes);
             result.Hotkey = FindHotkey(result.Hotkey).Key;
 
             result.ExcludedApps = (result.ExcludedApps ?? new List<string>())

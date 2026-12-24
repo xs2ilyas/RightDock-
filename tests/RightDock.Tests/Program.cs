@@ -48,6 +48,9 @@ namespace RightDock.Tests
 
                 RunConfig();
                 RunTiming();
+                RunHumanTyping();
+                RunDockWidth();
+                RunScreenFit();
                 RunPreview();
                 RunRingtones(root);
             }
@@ -254,7 +257,11 @@ namespace RightDock.Tests
             Check("default history limit", defaults.HistoryLimit == 100);
             Check("default hotkey", defaults.Hotkey == "Ctrl+Win");
             Check("default start delay", defaults.StartDelaySeconds == 1);
-            Check("default interval", defaults.IntervalMs == 50);
+            Check("default speed is 60 words a minute", defaults.IntervalMs == TypingTiming.IntervalForSpeed(60));
+            Check("default mistakes", defaults.TypingMistakes == TypingTiming.MistakesFew);
+            Check("default natural pauses", defaults.NaturalPauses);
+            Check("unknown mistake level turns off", SmartClipboardDefaults.Normalize(
+                new SmartClipboardConfig { TypingMistakes = "lots" }).TypingMistakes == TypingTiming.MistakesOff);
 
             SmartClipboardConfig low = SmartClipboardDefaults.Normalize(new SmartClipboardConfig
             {
@@ -322,6 +329,134 @@ namespace RightDock.Tests
             Check("punctuation pauses disabled", TypingTiming.PunctuationPause('.', 50, false, true) == 0);
             Check("word pause", TypingTiming.WordPause(50, true) == 25);
             Check("word pause disabled", TypingTiming.WordPause(50, false) == 0);
+        }
+
+        /// <summary>Presses the planned keys into a text box that only knows characters and Backspace.</summary>
+        private static string Replay(IEnumerable<Keystroke> plan)
+        {
+            var typed = new System.Text.StringBuilder();
+            foreach (Keystroke stroke in plan)
+            {
+                if (stroke.Action == KeyAction.Character) typed.Append(stroke.Character);
+                else if (stroke.Action == KeyAction.Enter) typed.Append('\n');
+                else if (stroke.Action == KeyAction.Tab) typed.Append('\t');
+                else if (stroke.Action == KeyAction.Backspace) typed.Length--;
+            }
+
+            return typed.ToString();
+        }
+
+        private static void RunHumanTyping()
+        {
+            Section("Human typing");
+
+            string[] texts =
+            {
+                "Thanks for the quick reply. I will send the updated file before 5 pm today, and the invoice after that!",
+                "First line\r\nSecond line\n\tIndented third line",
+                "https://example.com/path?x=1&y=2 costs $45.90 (about 30%)",
+                "\u06CC\u06C1 \u0627\u0631\u062F\u0648 \u0645\u062A\u0646 \u06C1\u06D2 \uD83D\uDE80 done",
+                "Zebra jazz quiz XYLOPHONE kayak bookkeeper aaaa",
+                "a", " ", "",
+            };
+
+            foreach (string level in new[] { "off", "few", "some", "many" })
+            {
+                int wrong = 0;
+                int badProgress = 0;
+                int badDelay = 0;
+                int backspaces = 0;
+                for (int seed = 0; seed < 120; seed++)
+                {
+                    foreach (string text in texts)
+                    {
+                        var options = new TypingOptions { IntervalMs = 100, NaturalPauses = seed % 2 == 0, Mistakes = level };
+                        List<Keystroke> plan = HumanTyping.Plan(text, options, new Random(seed));
+                        if (Replay(plan) != text.Replace("\r\n", "\n")) wrong++;
+
+                        int done = 0;
+                        foreach (Keystroke stroke in plan)
+                        {
+                            if (stroke.Done < done || stroke.Done > text.Length) badProgress++;
+                            done = stroke.Done;
+                            if (stroke.DelayMs < 0 || stroke.DelayMs > 6000) badDelay++;
+                            if (stroke.Action == KeyAction.Backspace) backspaces++;
+                        }
+                        if (done != text.Length) badProgress++;
+                    }
+                }
+
+                Check("mistakes " + level + ": the text always comes out right", wrong == 0, wrong + " wrong");
+                Check("mistakes " + level + ": progress only moves forward", badProgress == 0);
+                Check("mistakes " + level + ": pauses stay sensible", badDelay == 0);
+                Check("mistakes " + level + ": backspace use", level == "off" ? backspaces == 0 : backspaces > 0);
+            }
+
+            string prose = string.Concat(Enumerable.Repeat(texts[0] + " ", 20));
+            int Mistakes(string level) => HumanTyping.Plan(prose,
+                new TypingOptions { Mistakes = level }, new Random(7)).Count(stroke => stroke.Action == KeyAction.Backspace);
+            Check("more mistakes at higher levels", Mistakes("few") < Mistakes("some") && Mistakes("some") < Mistakes("many"));
+
+            foreach (int speed in new[] { 30, 60, 100, 240 })
+            {
+                var options = new TypingOptions
+                {
+                    IntervalMs = TypingTiming.IntervalForSpeed(speed),
+                    NaturalPauses = true,
+                    Mistakes = "few",
+                };
+                double minutes = HumanTyping.TotalMs(HumanTyping.Plan(prose, options, new Random(3))) / 60000.0;
+                double measured = prose.Length / 5.0 / minutes;
+                Check("speed " + speed + " is close to the chosen one", Math.Abs(measured - speed) <= speed * 0.15,
+                    Math.Round(measured) + " words a minute");
+            }
+
+            Check("speed to interval", TypingTiming.IntervalForSpeed(60) == 200 && TypingTiming.IntervalForSpeed(240) == 50);
+            Check("interval to speed", TypingTiming.SpeedForInterval(200) == 60);
+            Check("speed clamps", TypingTiming.IntervalForSpeed(1) == 500 && TypingTiming.IntervalForSpeed(99999) == 10);
+
+            List<Keystroke> emoji = HumanTyping.Plan("\uD83D\uDE80", new TypingOptions(), new Random(1));
+            Check("emoji halves go out together", emoji.Count == 2 && emoji[0].DelayMs == 0);
+        }
+
+        private static void RunDockWidth()
+        {
+            Section("Dock width");
+            Check("default width", new AppSettings().DockWidth == 50);
+            Check("missing width falls back", AppSettings.NormalizeDockWidth(0) == 50);
+            Check("width clamps", AppSettings.NormalizeDockWidth(5) == 28 && AppSettings.NormalizeDockWidth(900) == 100);
+            Check("default button stays 40 px", AppSettings.DockButtonSize(50) == 40);
+
+            bool fits = true;
+            for (int width = AppSettings.MinDockWidth; width <= AppSettings.MaxDockWidth; width++)
+            {
+                int button = AppSettings.DockButtonSize(width);
+                if (button > width - 4 || button < 20) fits = false;
+                for (int icon = 16; icon <= 40; icon++)
+                {
+                    if (AppSettings.FitIconSize(icon, width) > button) fits = false;
+                }
+            }
+            Check("buttons and icons fit every width", fits);
+            Check("icons keep their size on the default dock", AppSettings.FitIconSize(26, 50) == 26);
+            Check("icons shrink on a narrow dock", AppSettings.FitIconSize(34, 30) == 20);
+        }
+
+        private static void RunScreenFit()
+        {
+            Section("Screen fit");
+            bool inside = true;
+            foreach ((double width, double height) in new[]
+                { (800.0, 460.0), (1024.0, 728.0), (1280.0, 680.0), (1366.0, 728.0), (1536.0, 824.0), (1920.0, 1040.0),
+                  (2560.0, 1400.0), (3440.0, 1400.0), (3840.0, 2120.0), (1080.0, 1880.0) })
+            {
+                System.Windows.Size size = ScreenFit.FullPanelSize(width, height);
+                if (size.Width > width || size.Height > height || size.Width < 320 || size.Height < 300) inside = false;
+            }
+            Check("full panels stay on every screen", inside);
+            Check("no shrinking when there is room", ScreenFit.ShrinkToFit(900, 520, 1200, 800) == 1);
+            Check("shrinks to the tighter side", Math.Abs(ScreenFit.ShrinkToFit(1000, 500, 900, 400) - 0.8) < 0.001);
+            Check("never shrinks below 60 percent", ScreenFit.ShrinkToFit(1000, 1000, 100, 100) == 0.6);
         }
 
         private static void RunPreview()

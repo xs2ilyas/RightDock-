@@ -10,7 +10,7 @@ using RightDock.Data;
 
 namespace RightDock.Modules.Focus
 {
-    public partial class FocusExpandedView : UserControl
+    public partial class FocusExpandedView : UserControl, IPanelHeadline
     {
         private readonly FocusModule _module;
         private bool _syncing;
@@ -25,6 +25,19 @@ namespace RightDock.Modules.Focus
 
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
+        }
+
+        public string Headline { get; private set; }
+
+        public string HeadlineDetail { get; private set; }
+
+        public event Action HeadlineChanged;
+
+        private void SetHeadline(string headline, string detail)
+        {
+            Headline = headline;
+            HeadlineDetail = detail;
+            HeadlineChanged?.Invoke();
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -44,15 +57,14 @@ namespace RightDock.Modules.Focus
             try
             {
                 bool isBreak = _module.Phase == FocusPhase.Break;
-                PhaseText.Text = isBreak ? "BREAK" : "FOCUS";
                 StateText.Text = _module.IsRunning ? (isBreak ? "On a break" : "Focusing")
-                    : _module.IsPaused ? "Paused" : "Ready";
+                    : _module.IsPaused ? "Paused" : isBreak ? "Break is ready" : "Ready";
 
                 ClockText.Text = ModuleUtil.FormatClock(_module.RemainingSeconds);
                 Ring.RingBrush = isBreak ? Palette.Info : Palette.Accent;
                 Ring.Value = _module.RemainingFraction;
 
-                PlanText.Text = _module.FocusMinutes + " min focus · " + _module.BreakMinutes + " min break";
+                PlanText.Text = _module.FocusMinutes + " min focus, " + _module.BreakMinutes + " min break";
                 TaskText.Text = string.IsNullOrWhiteSpace(_module.TaskTitle)
                     ? "No task linked"
                     : "Working on " + _module.TaskTitle;
@@ -62,13 +74,14 @@ namespace RightDock.Modules.Focus
                     : isBreak ? "Start break" : "Start focus";
 
                 int sessions = _module.Stats.TodaySessions;
-                TodayValue.Text = ModuleUtil.FormatMinutes(_module.Stats.TodaySeconds);
-                TodayMeta.Text = sessions + (sessions == 1 ? " session" : " sessions");
-
                 int[] week = _module.Stats.DailySecondsOldestFirst;
-                int weekTotal = week.Sum();
-                WeekValue.Text = ModuleUtil.FormatMinutes(weekTotal);
-                WeekMeta.Text = "Avg " + ModuleUtil.FormatMinutes(weekTotal / 7) + " a day";
+                SetHeadline(_module.Stats.TodaySeconds <= 0
+                        ? "Ready to focus"
+                        : ModuleUtil.FormatMinutes(_module.Stats.TodaySeconds) + " today",
+                    sessions == 0
+                        ? "No sessions yet today"
+                        : sessions + (sessions == 1 ? " session" : " sessions") + ", "
+                            + ModuleUtil.FormatMinutes(week.Sum() / 7) + " a day on average this week");
 
                 string taskKey = (_module.IsActive ? "1" : "0") + "|" + (_module.SelectedTaskId ?? string.Empty);
                 if (taskKey != _taskKey)
@@ -178,7 +191,7 @@ namespace RightDock.Modules.Focus
                 barHost.Children.Add(new TextBlock
                 {
                     Text = value > 0 ? (value / 60) + "m" : string.Empty,
-                    FontSize = 9.5,
+                    FontSize = 10.5,
                     Foreground = Palette.TextMuted,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Top,
@@ -189,7 +202,7 @@ namespace RightDock.Modules.Focus
                 column.Children.Add(new TextBlock
                 {
                     Text = ModuleUtil.FormatDay(DateTime.Today.AddDays(i - 6)),
-                    FontSize = 10.5,
+                    FontSize = 11.5,
                     FontWeight = today ? FontWeights.SemiBold : FontWeights.Normal,
                     Foreground = today ? Palette.Text : Palette.TextMuted,
                     HorizontalAlignment = HorizontalAlignment.Center,
@@ -206,12 +219,9 @@ namespace RightDock.Modules.Focus
 
             List<FocusSessionItem> items = _module.History.ToList();
             EmptyHistory.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            HistorySummary.Text = items.Count == 0 ? string.Empty : items.Count + " shown";
 
-            for (int index = 0; index < items.Count; index++)
+            foreach (FocusSessionItem session in items)
             {
-                FocusSessionItem session = items[index];
-
                 var grid = new Grid();
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -227,7 +237,7 @@ namespace RightDock.Modules.Focus
                     Child = new TextBlock
                     {
                         Text = session.IsCompleted ? "" : "",
-                        FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+                        FontFamily = PanelUi.Icons,
                         FontSize = 12,
                         Foreground = session.IsCompleted ? Palette.Accent : Palette.Warning,
                         HorizontalAlignment = HorizontalAlignment.Center,
@@ -236,22 +246,12 @@ namespace RightDock.Modules.Focus
                 };
 
                 var text = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-                text.Children.Add(new TextBlock
-                {
-                    Text = string.IsNullOrWhiteSpace(session.TaskTitle) ? "Focus session" : session.TaskTitle,
-                    Foreground = Palette.Text,
-                    FontSize = 12.5,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                });
-                text.Children.Add(new TextBlock
-                {
-                    Text = ModuleUtil.FormatHistoryTime(session.StartedUtc) + "  ·  "
-                        + ModuleUtil.FormatMinutes(session.ActualSeconds) + " of "
-                        + ModuleUtil.FormatMinutes(session.PlannedSeconds),
-                    Foreground = Palette.TextMuted,
-                    FontSize = 10.5,
-                    Margin = new Thickness(0, 2, 0, 0),
-                });
+                text.Children.Add(PanelUi.Title(string.IsNullOrWhiteSpace(session.TaskTitle)
+                    ? "Focus session"
+                    : session.TaskTitle));
+                text.Children.Add(PanelUi.Meta(ModuleUtil.FormatHistoryTime(session.StartedUtc) + ", "
+                    + ModuleUtil.FormatMinutes(session.ActualSeconds) + " of "
+                    + ModuleUtil.FormatMinutes(session.PlannedSeconds)));
                 Grid.SetColumn(text, 1);
 
                 var status = new Border
@@ -264,7 +264,7 @@ namespace RightDock.Modules.Focus
                     {
                         Text = session.IsCompleted ? "Completed" : "Ended early",
                         Foreground = session.IsCompleted ? Palette.Accent : Palette.Warning,
-                        FontSize = 10.5,
+                        FontSize = 11,
                         FontWeight = FontWeights.SemiBold,
                     },
                 };
@@ -274,13 +274,7 @@ namespace RightDock.Modules.Focus
                 grid.Children.Add(text);
                 grid.Children.Add(status);
 
-                HistoryPanel.Children.Add(new Border
-                {
-                    BorderBrush = Palette.Divider,
-                    BorderThickness = new Thickness(0, 0, 0, index == items.Count - 1 ? 0 : 1),
-                    Padding = new Thickness(0, 10, 0, 10),
-                    Child = grid,
-                });
+                HistoryPanel.Children.Add(PanelUi.Card(grid));
             }
         }
 

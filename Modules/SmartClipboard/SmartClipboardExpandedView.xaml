@@ -1,7 +1,7 @@
 <UserControl x:Class="RightDock.Modules.SmartClipboard.SmartClipboardExpandedView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             FontFamily="Segoe UI Variable Text, Segoe UI"
+             FontFamily="{StaticResource Rd.Font}"
              TextOptions.TextFormattingMode="Display"
              UseLayoutRounding="True" SnapsToDevicePixels="True">
 
@@ -24,10 +24,6 @@
                               Click="SettingsTab_Click"
                               AutomationProperties.AutomationId="ManagerSettingsTab"/>
             </StackPanel>
-
-            <TextBlock x:Name="HeaderInfo" Style="{StaticResource MdCaption}"
-                       HorizontalAlignment="Right" VerticalAlignment="Center"
-                       AutomationProperties.AutomationId="ManagerHeaderInfo"/>
         </Grid>
 
         <Grid Grid.Row="1">
@@ -44,28 +40,31 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <Grid>
-                        <TextBox x:Name="HistorySearch" Style="{StaticResource MdInput}" Height="32"
+                    <TextBox x:Name="HistorySearch" Tag="Search clipboard history" Style="{StaticResource MdInput}" Padding="9,8"
                                  AutomationProperties.AutomationId="ManagerHistorySearch"
                                  AutomationProperties.Name="Search clipboard history"
                                  TextChanged="HistorySearch_TextChanged"/>
-                        <TextBlock x:Name="HistorySearchHint" Text="Search clipboard history"
-                                   Foreground="#5F6A7C" FontSize="11.5" Margin="10,0,24,0"
-                                   VerticalAlignment="Center" IsHitTestVisible="False"/>
-                    </Grid>
 
                     <TextBlock x:Name="HistoryCount" Grid.Column="1" Style="{StaticResource MdCaption}"
                                VerticalAlignment="Center" Margin="12,0,12,0"/>
 
                     <Button x:Name="ClearHistoryButton" Grid.Column="2"
                             Style="{StaticResource MdDangerButton}" Content="Clear history"
-                            FontSize="10.5" VerticalAlignment="Center" Click="ClearHistory_Click"
+                            VerticalAlignment="Center" Click="ClearHistory_Click"
                             AutomationProperties.AutomationId="ManagerClearHistory"/>
                 </Grid>
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="HistoryPanel"/>
+                    <Grid x:Name="HistoryPanel">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel x:Name="HistoryLeft"/>
+                        <StackPanel x:Name="HistoryRight" Grid.Column="2"/>
+                    </Grid>
                 </ScrollViewer>
 
                 <TextBlock x:Name="HistoryEmpty" Grid.Row="1" Style="{StaticResource MdCaption}"
@@ -74,11 +73,11 @@
 
             <Grid x:Name="SnippetsPane" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="210"/>
-                    <ColumnDefinition Width="12"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="12"/>
-                    <ColumnDefinition Width="330"/>
+                    <ColumnDefinition Width="2*" MaxWidth="240"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="4*"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="3.2*" MaxWidth="420"/>
                 </Grid.ColumnDefinitions>
 
                 <Grid Grid.Column="0">
@@ -88,35 +87,35 @@
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Style="{StaticResource MdSectionTitle}"
-                               Text="CATEGORIES &amp; TAGS" Margin="1,0,0,6"/>
+                               Text="Categories" Margin="1,0,0,6"/>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
                             <StackPanel x:Name="CategoryPanel"/>
 
-                            <TextBox x:Name="CategoryInput" Style="{StaticResource MdInput}" Height="30"
+                            <TextBox x:Name="CategoryInput" Tag="Category name" Style="{StaticResource MdInput}"
                                      Margin="0,7,0,0"
                                      AutomationProperties.AutomationId="SnippetCategoryInput"
                                      AutomationProperties.Name="Category name"/>
 
                             <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                                 <Button Style="{StaticResource MdGhostButton}" Content="Add"
-                                        FontSize="10.5" Margin="0,0,10,0" Click="CategoryAdd_Click"
+                                        Margin="0,0,10,0" Click="CategoryAdd_Click"
                                         AutomationProperties.AutomationId="SnippetCategoryAdd"/>
                                 <Button Style="{StaticResource MdGhostButton}" Content="Rename"
-                                        FontSize="10.5" Margin="0,0,10,0" Click="CategoryRename_Click"
+                                        Margin="0,0,10,0" Click="CategoryRename_Click"
                                         AutomationProperties.AutomationId="SnippetCategoryRename"/>
                                 <Button x:Name="CategoryDeleteButton" Style="{StaticResource MdDangerButton}"
-                                        Content="Delete" FontSize="10.5" Click="CategoryDelete_Click"
+                                        Content="Delete" Click="CategoryDelete_Click"
                                         AutomationProperties.AutomationId="SnippetCategoryDelete"/>
                             </StackPanel>
 
-                            <TextBlock x:Name="CategoryStatus" FontSize="10" Foreground="#1FD8A0"
+                            <TextBlock x:Name="CategoryStatus" FontSize="12" Foreground="{DynamicResource Rd.Accent}"
                                        Margin="1,5,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
 
                             <Border Style="{StaticResource MdDivider}"/>
 
-                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="TAGS"
+                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="Tags"
                                        Margin="1,0,0,6"/>
                             <WrapPanel x:Name="TagPanel"/>
 
@@ -138,17 +137,12 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <Grid>
-                            <TextBox x:Name="SnippetSearch" Style="{StaticResource MdInput}" Height="32"
+                        <TextBox x:Name="SnippetSearch" Tag="Search snippets" Style="{StaticResource MdInput}" Padding="9,8"
                                      AutomationProperties.AutomationId="ManagerSnippetSearch"
                                      AutomationProperties.Name="Search snippets"
                                      TextChanged="SnippetSearch_TextChanged"/>
-                            <TextBlock x:Name="SnippetSearchHint" Text="Search snippet titles and content"
-                                       Foreground="#5F6A7C" FontSize="11.5" Margin="10,0,24,0"
-                                       VerticalAlignment="Center" IsHitTestVisible="False"/>
-                        </Grid>
 
-                        <Button Grid.Column="1" Style="{StaticResource MdSecondaryButton}" Content="+ New"
+                        <Button Grid.Column="1" Style="{StaticResource MdSoftButton}" Padding="14,7" Content="New snippet"
                                 Margin="10,0,0,0" Click="NewSnippet_Click"
                                 AutomationProperties.AutomationId="SnippetNewButton"
                                 AutomationProperties.Name="New snippet"/>
@@ -167,16 +161,15 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
-                            <TextBlock x:Name="EditorHeading" Style="{StaticResource MdSectionTitle}"
-                                       Text="NEW SNIPPET"/>
+                            <TextBlock x:Name="EditorHeading" Style="{StaticResource MdTitle}"
+                                       Text="New snippet" Margin="0,0,0,12"/>
 
-                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="TITLE"/>
+                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="Title"/>
                             <TextBox x:Name="SnippetTitleInput" Style="{StaticResource MdInput}"
-                                     Height="30"
                                      AutomationProperties.AutomationId="SnippetTitleInput"
                                      AutomationProperties.Name="Snippet title"/>
 
-                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="CONTENT"
+                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="Text"
                                        Margin="1,10,0,6"/>
                             <TextBox x:Name="SnippetContentInput" Style="{StaticResource MdInput}"
                                      Height="150"
@@ -186,36 +179,27 @@
                                      VerticalContentAlignment="Top"
                                      VerticalScrollBarVisibility="Auto"/>
 
-                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="CATEGORY"
+                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="Category"
                                        Margin="1,10,0,6"/>
-                            <ComboBox x:Name="SnippetCategoryCombo" Style="{StaticResource MdCombo}"
-                                      Height="30" Width="260" HorizontalAlignment="Left"
+                            <ComboBox x:Name="SnippetCategoryCombo" Style="{StaticResource MdCombo}" Width="Auto" HorizontalAlignment="Stretch"
                                       AutomationProperties.AutomationId="SnippetCategoryCombo"
                                       AutomationProperties.Name="Snippet category"
-                                      SelectionChanged="SnippetCategory_SelectionChanged">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding Name}" Foreground="#D4DAE3"
-                                                   FontSize="11.5"/>
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
+                                      SelectionChanged="SnippetCategory_SelectionChanged"/>
 
-                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="TAGS"
+                            <TextBlock Style="{StaticResource MdSectionTitle}" Text="Tags"
                                        Margin="1,10,0,6"/>
                             <TextBox x:Name="SnippetTagsInput" Style="{StaticResource MdInput}"
-                                     Height="30"
                                      AutomationProperties.AutomationId="SnippetTagsInput"
                                      AutomationProperties.Name="Snippet tags"/>
                             <TextBlock Style="{StaticResource MdCaption}" Margin="1,3,0,0"
                                        Text="Separate tags with commas."/>
 
                             <ToggleButton x:Name="SnippetPinToggle" Style="{StaticResource MdChip}"
-                                          Content="Pinned" Margin="0,10,0,0"
+                                          Content="Pinned" Margin="0,10,0,0" HorizontalAlignment="Left"
                                           AutomationProperties.AutomationId="SnippetPinToggle"
                                           AutomationProperties.Name="Pin snippet"/>
 
-                            <TextBlock x:Name="EditorError" FontSize="10.5" Foreground="#FF6B78"
+                            <TextBlock x:Name="EditorError" FontSize="12" Foreground="{StaticResource Rd.Danger}"
                                        Margin="1,7,0,0" TextWrapping="Wrap"
                                        Visibility="Collapsed"/>
 
@@ -240,7 +224,7 @@
                                         AutomationProperties.AutomationId="SnippetEditorDelete"/>
                             </Grid>
 
-                            <TextBlock x:Name="EditorStatus" FontSize="10.5" Foreground="#1FD8A0"
+                            <TextBlock x:Name="EditorStatus" FontSize="12" Foreground="{DynamicResource Rd.Accent}"
                                        Margin="1,7,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
                         </StackPanel>
                     </ScrollViewer>
@@ -255,7 +239,7 @@
             </Grid>
         </Grid>
 
-        <TextBlock x:Name="StatusText" Grid.Row="2" FontSize="10.5" Foreground="#1FD8A0"
+        <TextBlock x:Name="StatusText" Grid.Row="2" FontSize="12" Foreground="{DynamicResource Rd.Accent}"
                    Margin="1,8,0,0" TextWrapping="Wrap" Visibility="Collapsed"
                    AutomationProperties.AutomationId="ManagerStatus"/>
     </Grid>

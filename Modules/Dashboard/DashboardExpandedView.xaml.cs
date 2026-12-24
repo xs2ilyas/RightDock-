@@ -7,7 +7,7 @@ using RightDock.Data;
 
 namespace RightDock.Modules.Dashboard
 {
-    public partial class DashboardExpandedView : UserControl
+    public partial class DashboardExpandedView : UserControl, IPanelHeadline
     {
         private readonly DashboardModule _module;
 
@@ -18,6 +18,19 @@ namespace RightDock.Modules.Dashboard
 
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
+        }
+
+        public string Headline { get; private set; }
+
+        public string HeadlineDetail { get; private set; }
+
+        public event Action HeadlineChanged;
+
+        private void SetHeadline(string headline, string detail)
+        {
+            Headline = headline;
+            HeadlineDetail = detail;
+            HeadlineChanged?.Invoke();
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -36,16 +49,8 @@ namespace RightDock.Modules.Dashboard
             DashboardSnapshot snapshot = _module.Snapshot;
             DateTime now = snapshot.UpdatedLocal == default ? DateTime.Now : snapshot.UpdatedLocal;
 
-            GreetingText.Text = DashboardModule.Greeting(now);
-
-            string tasks = snapshot.Tasks.DueToday == 0
-                ? "no tasks due"
-                : DashboardUi.Plural(snapshot.Tasks.DueToday, "task", "tasks") + " due";
-            string reminders = snapshot.RemindersActive == 0
-                ? "no reminders"
-                : DashboardUi.Plural(snapshot.RemindersActive, "reminder", "reminders");
-            SummaryText.Text = now.ToString("dddd, MMMM d") + "  ·  " + tasks + ", " + reminders
-                + ", " + ModuleUtil.FormatMinutes(snapshot.FocusSecondsToday) + " focused";
+            SetHeadline(DashboardModule.Greeting(now),
+                now.ToString("dddd, MMMM d") + ". " + DashboardUi.DaySummary(snapshot) + ".");
 
             BuildTiles(snapshot);
             BuildWeek(snapshot);
@@ -58,34 +63,34 @@ namespace RightDock.Modules.Dashboard
         {
             TileGrid.Children.Clear();
 
-            TileGrid.Children.Add(DashboardUi.StatTile(this, "lucide:timer", Palette.Accent, Palette.AccentSoft,
+            TileGrid.Children.Add(DashboardUi.StatTile(this, "lucide:timer", ModuleAccent.Focus,
                 ModuleUtil.FormatMinutes(snapshot.FocusSecondsToday), "Focus today",
                 DashboardUi.Plural(snapshot.FocusSessionsToday, "session", "sessions"),
-                () => _module.OpenModule("focus"), 20));
+                () => _module.OpenModule("focus")));
 
-            TileGrid.Children.Add(DashboardUi.StatTile(this, "lucide:clipboard-list", Palette.Info, Palette.InfoSoft,
+            TileGrid.Children.Add(DashboardUi.StatTile(this, "lucide:clipboard-list", ModuleAccent.Tasks,
                 snapshot.Tasks.DueToday.ToString(), "Tasks due",
                 snapshot.Tasks.Overdue > 0 ? snapshot.Tasks.Overdue + " overdue" : "None overdue",
-                () => _module.OpenModule("tasks"), 20));
+                () => _module.OpenModule("tasks")));
 
-            TileGrid.Children.Add(DashboardUi.StatTile(this, "lucide:check", Palette.Accent, Palette.AccentSoft,
+            TileGrid.Children.Add(DashboardUi.StatTile(this, "lucide:check", ModuleAccent.QuickTools,
                 snapshot.Tasks.CompletedToday.ToString(), "Done today", "Completed tasks",
-                () => _module.OpenModule("tasks"), 20));
+                () => _module.OpenModule("tasks")));
 
-            TileGrid.Children.Add(DashboardUi.StatTile(this, "lucide:bell", Palette.Warning, Palette.WarningSoft,
+            TileGrid.Children.Add(DashboardUi.StatTile(this, "lucide:bell", ModuleAccent.Reminders,
                 snapshot.RemindersActive.ToString(), "Reminders",
                 snapshot.RemindersOverdue > 0 ? snapshot.RemindersOverdue + " overdue" : "All on time",
-                () => _module.OpenModule("reminders"), 20));
+                () => _module.OpenModule("reminders")));
 
-            TileGrid.Children.Add(DashboardUi.StatTile(this, "lucide:notebook-pen", Palette.Lilac, Palette.LilacSoft,
+            TileGrid.Children.Add(DashboardUi.StatTile(this, "lucide:notebook-pen", ModuleAccent.Notes,
                 snapshot.NotesActive.ToString(), "Notes",
-                snapshot.NotesPinned + " pinned · " + snapshot.NotesArchived + " archived",
-                () => _module.OpenModule("notes"), 20));
+                snapshot.NotesPinned + " pinned",
+                () => _module.OpenModule("notes")));
 
-            TileGrid.Children.Add(DashboardUi.StatTile(this, "lucide:sparkles", Palette.Rose, Palette.RoseSoft,
+            TileGrid.Children.Add(DashboardUi.StatTile(this, "lucide:sparkles", ModuleAccent.Prompts,
                 snapshot.PromptCount.ToString(), "Prompts",
                 DashboardUi.Plural(snapshot.ClipboardCount, "clip saved", "clips saved"),
-                () => _module.OpenPanel("prompts"), 20));
+                () => _module.OpenPanel("prompts")));
         }
 
         private void BuildWeek(DashboardSnapshot snapshot)
@@ -117,14 +122,14 @@ namespace RightDock.Modules.Dashboard
                     Width = 24,
                     Height = height,
                     CornerRadius = new CornerRadius(7),
-                    Background = value > 0 ? (today ? Palette.Accent : Palette.AccentSoftStrong) : Brushes.Transparent,
+                    Background = value > 0 ? (today ? ModuleAccent.Focus.Brush : ModuleAccent.Focus.Line) : Brushes.Transparent,
                     VerticalAlignment = VerticalAlignment.Bottom,
                     ToolTip = value > 0 ? ModuleUtil.FormatMinutes(value) : "No focus",
                 });
                 bars.Children.Add(new TextBlock
                 {
                     Text = value > 0 ? (value / 60) + "m" : string.Empty,
-                    FontSize = 9.5,
+                    FontSize = 10.5,
                     Foreground = Palette.TextMuted,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Top,
@@ -135,7 +140,7 @@ namespace RightDock.Modules.Dashboard
                 column.Children.Add(new TextBlock
                 {
                     Text = ModuleUtil.FormatDay(DateTime.Today.AddDays(i - 6)),
-                    FontSize = 10.5,
+                    FontSize = 11.5,
                     FontWeight = today ? FontWeights.SemiBold : FontWeights.Normal,
                     Foreground = today ? Palette.Text : Palette.TextMuted,
                     HorizontalAlignment = HorizontalAlignment.Center,
@@ -152,7 +157,7 @@ namespace RightDock.Modules.Dashboard
 
             if (snapshot.TodayTasks.Count == 0)
             {
-                TaskPanel.Children.Add(DashboardUi.Empty("Nothing due today. Add tasks in the Tasks module."));
+                TaskPanel.Children.Add(PanelUi.Empty("Nothing due today. Add tasks in the Tasks module."));
                 return;
             }
 
@@ -161,8 +166,7 @@ namespace RightDock.Modules.Dashboard
                 TaskPanel.Children.Add(DashboardUi.Row(this, task.Title, DashboardUi.TaskMeta(task),
                     task.IsCompleted ? Palette.TextMuted : ModuleUtil.PriorityBrush(task.Priority),
                     task.IsCompleted ? "Done" : ModuleUtil.PriorityName(task.Priority),
-                    task.IsCompleted ? Palette.Accent : Palette.TextSecondary,
-                    task.IsCompleted ? Palette.AccentSoft : Palette.Control,
+                    Palette.TextSecondary, Palette.Control,
                     () => _module.OpenModule("tasks"),
                     strike: task.IsCompleted,
                     metaBrush: task.IsOverdue ? Palette.Danger : null));
@@ -175,7 +179,7 @@ namespace RightDock.Modules.Dashboard
 
             if (snapshot.UpcomingReminders.Count == 0)
             {
-                ReminderPanel.Children.Add(DashboardUi.Empty("No active reminders."));
+                ReminderPanel.Children.Add(PanelUi.Empty("No active reminders."));
                 return;
             }
 
@@ -184,7 +188,7 @@ namespace RightDock.Modules.Dashboard
                 bool overdue = reminder.IsOverdue;
                 ReminderPanel.Children.Add(DashboardUi.Row(this, reminder.Title,
                     ModuleUtil.FormatDue(reminder.EffectiveDueUtc),
-                    overdue ? Palette.Danger : Palette.Warning,
+                    overdue ? Palette.Danger : ModuleAccent.Reminders.Brush,
                     overdue ? "Overdue" : ModuleUtil.RecurrenceLabel(reminder.Recurrence),
                     overdue ? Palette.Danger : Palette.TextSecondary,
                     overdue ? Palette.DangerSoft : Palette.Control,
@@ -198,16 +202,16 @@ namespace RightDock.Modules.Dashboard
 
             if (snapshot.RecentNotes.Count == 0)
             {
-                NotePanel.Children.Add(DashboardUi.Empty("No notes yet."));
+                NotePanel.Children.Add(PanelUi.Empty("No notes yet."));
                 return;
             }
 
             foreach (NoteItem note in snapshot.RecentNotes)
             {
-                string meta = (string.IsNullOrWhiteSpace(note.Category) ? string.Empty : note.Category + " · ")
+                string meta = (string.IsNullOrWhiteSpace(note.Category) ? string.Empty : note.Category + ", ")
                     + ModuleUtil.FormatHistoryTime(note.UpdatedUtc);
-                NotePanel.Children.Add(DashboardUi.Row(this, note.DisplayTitle, meta, Palette.Lilac,
-                    note.IsPinned ? "Pinned" : null, Palette.Lilac, Palette.LilacSoft,
+                NotePanel.Children.Add(DashboardUi.Row(this, note.DisplayTitle, meta, ModuleAccent.Notes.Brush,
+                    note.IsPinned ? "Pinned" : null, ModuleAccent.Notes.Brush, ModuleAccent.Notes.Soft,
                     () => _module.OpenModule("notes")));
             }
         }

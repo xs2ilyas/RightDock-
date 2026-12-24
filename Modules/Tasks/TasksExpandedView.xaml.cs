@@ -9,14 +9,8 @@ using RightDock.Data;
 
 namespace RightDock.Modules.Tasks
 {
-    public partial class TasksExpandedView : UserControl
+    public partial class TasksExpandedView : UserControl, IPanelHeadline
     {
-        private static readonly Brush RowTitleBrush = ModuleUtil.Brush("#EEF1F6");
-        private static readonly Brush RowMetaBrush = ModuleUtil.Brush("#7D8798");
-        private static readonly Brush OverdueBrush = ModuleUtil.Brush("#FF6B78");
-        private static readonly Brush SelectedRowBrush = ModuleUtil.Brush("#16FFFFFF");
-        private static readonly Brush DividerBrush = ModuleUtil.Brush("#1AFFFFFF");
-
         private readonly TasksModule _module;
         private string _editingId;
         private int _priority = 2;
@@ -31,6 +25,19 @@ namespace RightDock.Modules.Tasks
 
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
+        }
+
+        public string Headline { get; private set; }
+
+        public string HeadlineDetail { get; private set; }
+
+        public event Action HeadlineChanged;
+
+        private void SetHeadline(string headline, string detail)
+        {
+            Headline = headline;
+            HeadlineDetail = detail;
+            HeadlineChanged?.Invoke();
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -67,13 +74,23 @@ namespace RightDock.Modules.Tasks
                 ViewAll.IsChecked = _module.CurrentView == "all";
 
                 List<TaskItem> tasks = _module.QueryCurrent();
-                ListCountText.Text = tasks.Count == 0 ? string.Empty : tasks.Count + " task" + (tasks.Count == 1 ? string.Empty : "s");
+                UpdateHeadline(tasks);
                 EmptyText.Visibility = tasks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
                 TaskPanel.Children.Clear();
                 foreach (TaskItem task in tasks)
                 {
-                    TaskPanel.Children.Add(BuildRow(task));
+                    bool selected = string.Equals(task.Id, _editingId, StringComparison.Ordinal);
+                    TaskPanel.Children.Add(TaskUi.Row(this, task, selected,
+                        done =>
+                        {
+                            if (!_syncing) _module.ToggleCompleted(task.Id, done);
+                        },
+                        () =>
+                        {
+                            LoadEditor(task.Id);
+                            Refresh();
+                        }));
                 }
 
                 if (!string.IsNullOrEmpty(_editingId) && _module.Get(_editingId) == null)
@@ -87,123 +104,12 @@ namespace RightDock.Modules.Tasks
             }
         }
 
-        private FrameworkElement BuildRow(TaskItem task)
+        private void UpdateHeadline(List<TaskItem> shown)
         {
-            bool selected = string.Equals(task.Id, _editingId, StringComparison.Ordinal);
-
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var check = new ToggleButton
-            {
-                Style = (Style)FindResource("MdRoundCheck"),
-                IsChecked = task.IsCompleted,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            AutomationProperties.SetName(check, "Complete " + task.Title);
-            check.Checked += (_, __) =>
-            {
-                if (!_syncing) _module.ToggleCompleted(task.Id, true);
-            };
-            check.Unchecked += (_, __) =>
-            {
-                if (!_syncing) _module.ToggleCompleted(task.Id, false);
-            };
-
-            var text = new StackPanel { Margin = new Thickness(9, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-
-            var title = new TextBlock
-            {
-                Text = task.Title,
-                Foreground = RowTitleBrush,
-                FontSize = 12.5,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            };
-            if (task.IsCompleted) title.TextDecorations = TextDecorations.Strikethrough;
-            text.Children.Add(title);
-
-            string meta = BuildMeta(task);
-            if (!string.IsNullOrEmpty(meta))
-            {
-                text.Children.Add(new TextBlock
-                {
-                    Text = meta,
-                    Foreground = task.IsOverdue ? OverdueBrush : RowMetaBrush,
-                    FontSize = 10.5,
-                    Margin = new Thickness(0, 2, 0, 0),
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                });
-            }
-            Grid.SetColumn(text, 1);
-
-            var dot = new Border
-            {
-                Width = 6,
-                Height = 6,
-                CornerRadius = new CornerRadius(3),
-                Background = ModuleUtil.PriorityBrush(task.Priority),
-                VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = ModuleUtil.PriorityName(task.Priority) + " priority",
-            };
-            Grid.SetColumn(dot, 2);
-
-            grid.Children.Add(check);
-            grid.Children.Add(text);
-            grid.Children.Add(dot);
-
-            var button = new Button
-            {
-                Style = (Style)FindResource("MdRowButton"),
-                Content = grid,
-                Background = selected ? SelectedRowBrush : Brushes.Transparent,
-                Tag = task.Id,
-            };
-            AutomationProperties.SetName(button, "Edit task " + task.Title);
-            button.Click += (_, __) =>
-            {
-                if (_syncing) return;
-                LoadEditor(task.Id);
-                Refresh();
-            };
-
-            return new Border
-            {
-                BorderBrush = DividerBrush,
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                Child = button,
-            };
-        }
-
-        private static string BuildMeta(TaskItem task)
-        {
-            var parts = new List<string>();
-
-            if (task.IsCompleted)
-            {
-                if (task.CompletedUtc.HasValue)
-                {
-                    parts.Add("Completed " + ModuleUtil.FormatHistoryTime(task.CompletedUtc.Value));
-                }
-            }
-            else if (task.DueUtc.HasValue)
-            {
-                parts.Add((task.IsOverdue ? "Overdue · " : string.Empty) + ModuleUtil.FormatDue(task.DueUtc));
-            }
-            else
-            {
-                parts.Add("No due date");
-            }
-
-            if (!string.IsNullOrWhiteSpace(task.CategoryName)) parts.Add(task.CategoryName);
-            if (!string.IsNullOrWhiteSpace(task.ProjectName)) parts.Add(task.ProjectName);
-            if (!string.IsNullOrWhiteSpace(task.Recurrence) && task.Recurrence != "none")
-            {
-                parts.Add(ModuleUtil.RecurrenceLabel(task.Recurrence));
-            }
-
-            return string.Join("  ·  ", parts);
+            List<TaskItem> today = _module.CurrentView == "today" && string.IsNullOrWhiteSpace(_module.SearchText)
+                ? shown
+                : _module.QueryToday();
+            SetHeadline(TaskUi.TodayHeadline(today), TaskUi.TodayDetail(today));
         }
 
         private void LoadEditor(string taskId)

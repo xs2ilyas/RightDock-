@@ -11,16 +11,11 @@ using RightDock.Data;
 
 namespace RightDock.Modules.QuickTools
 {
-    public partial class QuickToolsExpandedView : UserControl
+    public partial class QuickToolsExpandedView : UserControl, IPanelHeadline
     {
-        private static readonly Brush RowTitleBrush = ModuleUtil.Brush("#EEF1F6");
-        private static readonly Brush RowMetaBrush = ModuleUtil.Brush("#7D8798");
-        private static readonly Brush DividerBrush = ModuleUtil.Brush("#1AFFFFFF");
-
         private readonly QuickToolsModule _module;
         private readonly List<ToggleButton> _patternChips = new List<ToggleButton>();
         private int _cycles = 5;
-        private double _circleScale = 0.74;
         private bool _syncing;
 
         internal QuickToolsExpandedView(QuickToolsModule module)
@@ -30,6 +25,19 @@ namespace RightDock.Modules.QuickTools
 
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
+        }
+
+        public string Headline { get; private set; }
+
+        public string HeadlineDetail { get; private set; }
+
+        public event Action HeadlineChanged;
+
+        private void SetHeadline(string headline, string detail)
+        {
+            Headline = headline;
+            HeadlineDetail = detail;
+            HeadlineChanged?.Invoke();
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -50,6 +58,7 @@ namespace RightDock.Modules.QuickTools
             _syncing = true;
             try
             {
+                SetHeadline(_module.PanelHeadline, _module.PanelDetail);
                 BuildNotes();
                 BuildPatterns();
                 BuildSessions();
@@ -67,54 +76,19 @@ namespace RightDock.Modules.QuickTools
         private void BuildNotes()
         {
             List<NoteItem> notes = _module.RecentNotes(8);
-            NoteCountText.Text = notes.Count == 0 ? string.Empty : notes.Count + " recent";
             EmptyNotesText.Visibility = notes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
             NotePanel.Children.Clear();
             foreach (NoteItem note in notes)
             {
-                var grid = new Grid();
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                string meta = ModuleUtil.FormatHistoryTime(note.UpdatedUtc);
+                if (!string.IsNullOrWhiteSpace(note.Category)) meta += ", " + note.Category;
 
-                var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                text.Children.Add(new TextBlock
-                {
-                    Text = note.DisplayTitle,
-                    Foreground = RowTitleBrush,
-                    FontSize = 12,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                });
-
-                var parts = new List<string> { ModuleUtil.FormatHistoryTime(note.UpdatedUtc) };
-                if (!string.IsNullOrWhiteSpace(note.Category)) parts.Add(note.Category);
-                text.Children.Add(new TextBlock
-                {
-                    Text = string.Join("  ·  ", parts),
-                    Foreground = RowMetaBrush,
-                    FontSize = 10,
-                    Margin = new Thickness(0, 1, 0, 0),
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                });
-
-                Grid.SetColumn(text, 0);
-                grid.Children.Add(text);
-
-                var row = new Button
-                {
-                    Style = (Style)FindResource("MdRowButton"),
-                    Content = grid,
-                    Margin = new Thickness(-4, 0, -4, 0),
-                };
-                AutomationProperties.SetName(row, "Open note " + note.DisplayTitle);
-                row.Click += (_, __) => _module.OpenNotes();
-
-                NotePanel.Children.Add(new Border
-                {
-                    BorderBrush = DividerBrush,
-                    BorderThickness = new Thickness(0, 0, 0, 1),
-                    Child = row,
-                });
+                var text = new StackPanel();
+                text.Children.Add(PanelUi.Title(note.DisplayTitle));
+                text.Children.Add(PanelUi.Meta(meta));
+                NotePanel.Children.Add(PanelUi.RowCard(this, text, "Open note " + note.DisplayTitle,
+                    () => _module.OpenNotes()));
             }
         }
 
@@ -153,47 +127,24 @@ namespace RightDock.Modules.QuickTools
             SessionPanel.Children.Clear();
             foreach (BreathingSessionItem session in sessions)
             {
-                var grid = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-                grid.Children.Add(new TextBlock
-                {
-                    Text = session.PatternName + "  ·  " + session.Cycles
-                        + (session.Cycles == 1 ? " cycle" : " cycles"),
-                    Foreground = RowTitleBrush,
-                    FontSize = 11.5,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                });
-
-                var meta = new TextBlock
-                {
-                    Text = ModuleUtil.FormatHistoryTime(session.StartedUtc) + "  ·  "
-                        + ModuleUtil.FormatDuration(session.DurationSeconds),
-                    Foreground = RowMetaBrush,
-                    FontSize = 10.5,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(8, 0, 0, 0),
-                };
-                Grid.SetColumn(meta, 1);
-                grid.Children.Add(meta);
-
-                SessionPanel.Children.Add(grid);
+                var grid = new Grid();
+                grid.Children.Add(PanelUi.Title(session.PatternName + ", " + session.Cycles
+                    + (session.Cycles == 1 ? " cycle" : " cycles")));
+                TextBlock when = PanelUi.Meta(ModuleUtil.FormatHistoryTime(session.StartedUtc) + ", "
+                    + ModuleUtil.FormatDuration(session.DurationSeconds));
+                when.HorizontalAlignment = HorizontalAlignment.Right;
+                when.VerticalAlignment = VerticalAlignment.Center;
+                grid.Children.Add(when);
+                SessionPanel.Children.Add(PanelUi.Card(grid));
             }
         }
 
         private void UpdateBreathStats()
         {
             BreathingStats stats = _module.BreathingStatistics();
-            BreathStatsText.Text = stats.TodaySessions == 0
-                ? "No sessions today"
-                : stats.TodaySessions + (stats.TodaySessions == 1 ? " session · " : " sessions · ")
-                    + ModuleUtil.FormatDuration(stats.TodaySeconds) + " today";
-
             SessionSummaryText.Text = stats.TotalSessions == 0
                 ? string.Empty
-                : stats.TotalSessions + " total · " + ModuleUtil.FormatDuration(stats.TotalSeconds);
+                : stats.TotalSessions + " in total, " + ModuleUtil.FormatDuration(stats.TotalSeconds);
         }
 
         private void UpdateBreathUi()
@@ -202,32 +153,25 @@ namespace RightDock.Modules.QuickTools
 
             if (active)
             {
-                PhaseTitleText.Text = _module.BreathPhaseName;
-                PhaseDetailText.Text = _module.SelectedPattern.Name + " · " + _module.SelectedPattern.Detail;
-                CirclePhaseText.Text = _module.BreathSecondsLeft + "s";
-                CountdownText.Text = ModuleUtil.FormatClock(_module.BreathElapsedSeconds);
-                CycleText.Text = "Cycle " + _module.BreathCycle + " of " + _module.BreathTotalCycles;
-                PhaseProgress.Maximum = Math.Max(1, _module.BreathPhaseSeconds);
-                PhaseProgress.Value = Math.Max(0, _module.BreathPhaseSeconds - _module.BreathSecondsLeft);
-                AnimateCircle();
+                PhaseTitleText.Text = _module.IsPaused ? "Paused" : _module.BreathPhaseName;
+                PhaseDetailText.Text = _module.SelectedPattern.Name + ", " + _module.SelectedPattern.Detail;
+                CycleText.Text = "Cycle " + _module.BreathCycle + " of " + _module.BreathTotalCycles + ", "
+                    + ModuleUtil.FormatClock(_module.BreathElapsedSeconds);
             }
             else
             {
                 PhaseTitleText.Text = "Guided breathing";
                 PhaseDetailText.Text = string.IsNullOrWhiteSpace(_module.BreathStatus)
-                    ? "Pick a pattern and press start."
+                    ? _module.SelectedPattern.Detail
                     : _module.BreathStatus;
-                CirclePhaseText.Text = "Ready";
-                CountdownText.Text = "00:00";
                 CycleText.Text = string.Empty;
-                PhaseProgress.Value = 0;
-                ResetCircle();
             }
 
-            StartButton.IsEnabled = !active;
-            PauseButton.IsEnabled = active;
+            Circle.Update(_module);
+            StartButton.Visibility = active ? Visibility.Collapsed : Visibility.Visible;
+            PauseButton.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
             PauseButton.Content = _module.IsPaused ? "Resume" : "Pause";
-            StopButton.IsEnabled = active;
+            StopButton.Visibility = PauseButton.Visibility;
 
             foreach (ToggleButton chip in _patternChips)
             {
@@ -250,46 +194,11 @@ namespace RightDock.Modules.QuickTools
             Cycles8.IsEnabled = idle;
         }
 
-        private void AnimateCircle()
-        {
-            if (_module.IsPaused) return;
-
-            int phaseIndex = _module.BreathPhaseIndex;
-            int phaseSeconds = Math.Max(1, _module.BreathPhaseSeconds);
-            int remaining = Math.Max(0, Math.Min(phaseSeconds, _module.BreathSecondsLeft));
-            double progress = 1.0 - (double)remaining / phaseSeconds;
-
-            double target;
-            if (phaseIndex == 0) target = 0.74 + 0.26 * progress;
-            else if (phaseIndex == 2) target = 1.0 - 0.26 * progress;
-            else target = phaseIndex == 1 ? 1.0 : 0.74;
-
-            var animation = new DoubleAnimation(_circleScale, target, TimeSpan.FromSeconds(0.9));
-            BreathScale.BeginAnimation(ScaleTransform.ScaleXProperty, animation);
-            BreathScale.BeginAnimation(ScaleTransform.ScaleYProperty, animation);
-            _circleScale = target;
-        }
-
-        private void ResetCircle()
-        {
-            BreathScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-            BreathScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-            BreathScale.ScaleX = 0.74;
-            BreathScale.ScaleY = 0.74;
-            _circleScale = 0.74;
-        }
-
         private void UpdateScreenBreakUi()
         {
             ScreenBreakToggle.IsChecked = _module.ScreenBreakEnabled;
-            ScreenBreakToggle.Content = _module.ScreenBreakEnabled ? "On" : "Off";
             NextBreakText.Text = _module.NextBreakText;
             ScreenBreakHint.Text = "Look 20 feet away for 20 seconds, then stand up and stretch.";
-
-            int breaks = _module.BreaksToday;
-            BreaksTodayText.Text = breaks == 0
-                ? string.Empty
-                : breaks + (breaks == 1 ? " break today" : " breaks today");
 
             int minutes = _module.ScreenBreakMinutes;
             Minutes15.IsChecked = minutes == 15;
@@ -369,7 +278,7 @@ namespace RightDock.Modules.QuickTools
             UpdateCycleChips();
         }
 
-        private void ScreenBreak_Click(object sender, RoutedEventArgs e)
+        private void ScreenBreak_Changed(object sender, RoutedEventArgs e)
         {
             if (_syncing) return;
             _module.SetScreenBreakEnabled(ScreenBreakToggle.IsChecked == true);

@@ -1,7 +1,6 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
@@ -61,11 +60,7 @@ namespace RightDock.Services
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
-            IntPtr handle = new WindowInteropHelper(this).Handle;
-            long exStyle = NativeMethods.GetWindowLongPtr(handle, NativeMethods.GWL_EXSTYLE).ToInt64();
-            NativeMethods.SetWindowLongPtr(handle, NativeMethods.GWL_EXSTYLE,
-                new IntPtr(exStyle | NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_NOACTIVATE));
-
+            ScreenFit.MakeNoActivate(this);
             UpdateLayout();
 
             var fadeIn = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180))

@@ -9,14 +9,8 @@ using RightDock.Data;
 
 namespace RightDock.Modules.SmartClipboard
 {
-    public partial class SmartClipboardCompactView : UserControl
+    public partial class SmartClipboardCompactView : UserControl, IPanelHeadline
     {
-        private static readonly Brush TitleBrush = ModuleUtil.Brush("#EEF1F6");
-        private static readonly Brush BodyBrush = ModuleUtil.Brush("#C3CAD6");
-        private static readonly Brush MetaBrush = ModuleUtil.Brush("#7D8798");
-        private static readonly Brush DividerBrush = ModuleUtil.Brush("#1AFFFFFF");
-        private static readonly Brush PinBrush = ModuleUtil.Brush("#1FD8A0");
-
         private readonly SmartClipboardModule _module;
         private readonly DispatcherTimer _statusTimer;
         private readonly HashSet<string> _expandedIds = new HashSet<string>(StringComparer.Ordinal);
@@ -43,6 +37,19 @@ namespace RightDock.Modules.SmartClipboard
             Unloaded += OnUnloaded;
         }
 
+        public string Headline { get; private set; }
+
+        public string HeadlineDetail { get; private set; }
+
+        public event Action HeadlineChanged;
+
+        private void SetHeadline(string headline, string detail)
+        {
+            Headline = headline;
+            HeadlineDetail = detail;
+            HeadlineChanged?.Invoke();
+        }
+
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             if (!_subscribed)
@@ -51,7 +58,6 @@ namespace RightDock.Modules.SmartClipboard
                 _subscribed = true;
             }
 
-            UpdateSearchHint();
             Refresh();
         }
 
@@ -73,16 +79,8 @@ namespace RightDock.Modules.SmartClipboard
 
         private void Search_TextChanged(object sender, TextChangedEventArgs e)
         {
-            UpdateSearchHint();
             _pendingDeleteId = null;
             Refresh();
-        }
-
-        private void UpdateSearchHint()
-        {
-            SearchHint.Visibility = string.IsNullOrEmpty(SearchInput.Text)
-                ? Visibility.Visible
-                : Visibility.Collapsed;
         }
 
         private void HistoryTab_Click(object sender, RoutedEventArgs e)
@@ -128,12 +126,11 @@ namespace RightDock.Modules.SmartClipboard
             List<ClipboardEntry> items = _module.QueryHistory(search);
             int total = _module.HistoryCount();
 
-            CountText.Text = total + (total == 1 ? " entry" : " entries")
-                + " · keeps " + _module.Config.HistoryLimit + " unpinned";
-            CountText.Visibility = Visibility.Visible;
-
-            HintText.Text = "Copy puts the item back on the clipboard. Type sends it "
-                + "to the last app you used, one character at a time.";
+            SetHeadline(total == 0 ? "Nothing copied yet" : total + (total == 1 ? " clip" : " clips"),
+                _module.Config.HotkeyEnabled
+                    ? "Opens with " + _module.HotkeyLabel
+                    : "Keeps your last " + _module.Config.HistoryLimit + " copies");
+            HintText.Text = "Type sends the text to the last app you used, one key at a time.";
 
             if (items.Count == 0)
             {
@@ -156,11 +153,8 @@ namespace RightDock.Modules.SmartClipboard
         {
             List<SnippetItem> items = _module.QuerySnippets(search, null, null);
 
-            CountText.Text = items.Count + (items.Count == 1 ? " snippet" : " snippets");
-            CountText.Visibility = Visibility.Visible;
-
-            HintText.Text = "Snippets are reusable text. The full manager adds categories, "
-                + "tags and editing.";
+            SetHeadline(items.Count + (items.Count == 1 ? " snippet" : " snippets"), "Text you keep and reuse");
+            HintText.Text = "Open the full view to add categories and tags.";
 
             if (items.Count == 0)
             {
@@ -175,225 +169,63 @@ namespace RightDock.Modules.SmartClipboard
 
             for (int index = 0; index < items.Count; index++)
             {
-                ItemPanel.Children.Add(BuildSnippetRow(items[index], index + 1));
+                ItemPanel.Children.Add(BuildSnippetRow(items[index]));
             }
         }
 
         private FrameworkElement BuildHistoryRow(ClipboardEntry entry, int position)
         {
-            var stack = new StackPanel();
             bool expanded = _expandedIds.Contains(entry.Id);
-            bool longText = IsLongText(entry.Content);
             bool armed = string.Equals(_pendingDeleteId, entry.Id, StringComparison.Ordinal);
+            string item = "clipboard item " + position;
 
-            var head = new Grid();
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var preview = new TextBlock
+            var icons = new List<UIElement>();
+            if (IsLongText(entry.Content))
             {
-                Text = SmartClipboardModule.Preview(entry.Content, 220),
-                Foreground = BodyBrush,
-                FontSize = 11.5,
-                TextWrapping = TextWrapping.Wrap,
-                MaxHeight = 34,
-            };
-            head.Children.Add(preview);
-
-            if (entry.IsPinned)
-            {
-                var pin = new TextBlock
-                {
-                    Text = "\uE718",
-                    FontFamily = new FontFamily("Segoe Fluent Icons"),
-                    FontSize = 10,
-                    Foreground = PinBrush,
-                    Margin = new Thickness(6, 1, 0, 0),
-                    VerticalAlignment = VerticalAlignment.Top,
-                };
-                AutomationProperties.SetName(pin, "Pinned");
-                Grid.SetColumn(pin, 1);
-                head.Children.Add(pin);
-            }
-
-            stack.Children.Add(head);
-
-            if (expanded)
-            {
-                stack.Children.Add(new TextBox
-                {
-                    Text = entry.Content,
-                    IsReadOnly = true,
-                    IsReadOnlyCaretVisible = false,
-                    Background = Brushes.Transparent,
-                    BorderThickness = new Thickness(0),
-                    Foreground = BodyBrush,
-                    FontSize = 11,
-                    TextWrapping = TextWrapping.Wrap,
-                    MaxHeight = 130,
-                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    Margin = new Thickness(0, 5, 0, 0),
-                    Padding = new Thickness(0),
-                });
-            }
-
-            string metaText = _module.Config.ShowTimestamps
-                ? ModuleUtil.FormatHistoryTime(entry.CreatedUtc)
-                : string.Empty;
-
-            if (metaText.Length > 0)
-            {
-                stack.Children.Add(new TextBlock
-                {
-                    Text = metaText,
-                    Foreground = MetaBrush,
-                    FontSize = 10,
-                    Margin = new Thickness(0, 3, 0, 0),
-                });
-            }
-
-            var actions = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Margin = new Thickness(0, 6, 0, 0),
-            };
-
-            actions.Children.Add(MakeAction("Copy", "MdGhostButton",
-                "Copy clipboard item " + position, (_, __) => CopyHistory(entry), bold: true));
-            actions.Children.Add(MakeAction("Type", "MdGhostButton",
-                "Type clipboard item " + position, (_, __) => TypeHistory(entry)));
-            actions.Children.Add(MakeAction("Save", "MdGhostButton",
-                "Save clipboard item " + position + " as a snippet", (_, __) => SaveAsSnippet(entry)));
-            actions.Children.Add(MakeAction(entry.IsPinned ? "Unpin" : "Pin", "MdGhostButton",
-                (entry.IsPinned ? "Unpin" : "Pin") + " clipboard item " + position,
-                (_, __) => _module.SetHistoryPinned(entry.Id, !entry.IsPinned)));
-            actions.Children.Add(MakeAction(armed ? "Confirm" : "Delete", "MdDangerButton",
-                (armed ? "Confirm delete of" : "Delete") + " clipboard item " + position,
-                (_, __) => DeleteHistory(entry)));
-
-            if (longText)
-            {
-                actions.Children.Add(MakeAction(expanded ? "Less" : "More", "MdGhostButton",
-                    (expanded ? "Collapse" : "Expand") + " clipboard item " + position,
-                    (_, __) =>
+                icons.Add(PanelUi.IconButton(this, expanded ? PanelUi.GlyphLess : PanelUi.GlyphMore,
+                    expanded ? "Show less" : "Show all of it", (expanded ? "Collapse " : "Expand ") + item,
+                    () =>
                     {
                         if (expanded) _expandedIds.Remove(entry.Id);
                         else _expandedIds.Add(entry.Id);
                         Refresh();
                     }));
             }
+            icons.Add(PanelUi.IconButton(this, PanelUi.GlyphSave, "Save as a snippet", "Save " + item + " as a snippet",
+                () => SaveAsSnippet(entry)));
+            icons.Add(ClipboardUi.PinButton(this, entry.IsPinned, item, () => _module.SetHistoryPinned(entry.Id, !entry.IsPinned)));
+            icons.Add(PanelUi.DeleteButton(this, armed, item, () => DeleteHistory(entry)));
 
-            stack.Children.Add(actions);
-
-            var border = new Border
-            {
-                BorderBrush = DividerBrush,
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(0, 7, 0, 8),
-                Child = stack,
-            };
-            AutomationProperties.SetAutomationId(border, "ClipboardHistoryRow");
-            return border;
+            Border card = ClipboardUi.Card(this, null, entry.Content, expanded,
+                _module.Config.ShowTimestamps ? ModuleUtil.FormatHistoryTime(entry.CreatedUtc) : null,
+                entry.IsPinned, item, () => CopyHistory(entry), () => TypeHistory(entry), icons);
+            AutomationProperties.SetAutomationId(card, "ClipboardHistoryRow");
+            return card;
         }
 
-        private FrameworkElement BuildSnippetRow(SnippetItem snippet, int position)
+        private FrameworkElement BuildSnippetRow(SnippetItem snippet)
         {
             bool armed = string.Equals(_pendingDeleteId, snippet.Id, StringComparison.Ordinal);
-
-            var head = new TextBlock
-            {
-                Text = snippet.Title,
-                Foreground = TitleBrush,
-                FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            };
-
-            var body = new StackPanel();
+            string item = "snippet " + snippet.Title;
 
             string meta = SmartClipboardModule.CategoryAndTags(snippet);
-            if (_module.Config.ShowTimestamps)
+            if (meta.Length == 0 && _module.Config.ShowTimestamps)
             {
-                string time = ModuleUtil.FormatHistoryTime(snippet.UpdatedUtc);
-                meta = meta.Length == 0 ? time : meta + " · " + time;
+                meta = ModuleUtil.FormatHistoryTime(snippet.UpdatedUtc);
             }
 
-            if (meta.Length > 0)
+            var icons = new List<UIElement>
             {
-                body.Children.Add(new TextBlock
-                {
-                    Text = meta,
-                    Foreground = MetaBrush,
-                    FontSize = 10,
-                    Margin = new Thickness(0, 2, 0, 0),
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                });
-            }
-
-            if (_module.Config.ShowPreviews)
-            {
-                body.Children.Add(new TextBlock
-                {
-                    Text = SmartClipboardModule.Preview(snippet.Content, 170),
-                    Foreground = BodyBrush,
-                    FontSize = 11,
-                    Margin = new Thickness(0, 3, 0, 0),
-                    TextWrapping = TextWrapping.Wrap,
-                    MaxHeight = 32,
-                });
-            }
-
-            var actions = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Margin = new Thickness(0, 6, 0, 0),
+                PanelUi.IconButton(this, PanelUi.GlyphEdit, "Edit in the full view", "Edit " + item,
+                    () => _module.OpenManager("snippets")),
+                ClipboardUi.PinButton(this, snippet.IsPinned, item, () => _module.SetSnippetPinned(snippet.Id, !snippet.IsPinned)),
+                PanelUi.DeleteButton(this, armed, item, () => DeleteSnippet(snippet)),
             };
 
-            actions.Children.Add(MakeAction("Copy", "MdGhostButton",
-                "Copy snippet " + snippet.Title, (_, __) => CopySnippet(snippet), bold: true));
-            actions.Children.Add(MakeAction("Type", "MdGhostButton",
-                "Type snippet " + snippet.Title, (_, __) => TypeSnippet(snippet)));
-            actions.Children.Add(MakeAction("Edit", "MdGhostButton",
-                "Edit snippet " + snippet.Title, (_, __) => _module.OpenManager("snippets")));
-            actions.Children.Add(MakeAction(snippet.IsPinned ? "Unpin" : "Pin", "MdGhostButton",
-                (snippet.IsPinned ? "Unpin" : "Pin") + " snippet " + snippet.Title,
-                (_, __) => _module.SetSnippetPinned(snippet.Id, !snippet.IsPinned)));
-            actions.Children.Add(MakeAction(armed ? "Confirm" : "Delete", "MdDangerButton",
-                (armed ? "Confirm delete of" : "Delete") + " snippet " + snippet.Title,
-                (_, __) => DeleteSnippet(snippet)));
-
-            body.Children.Add(actions);
-
-            var root = new StackPanel();
-            root.Children.Add(head);
-            root.Children.Add(body);
-
-            var border = new Border
-            {
-                BorderBrush = DividerBrush,
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(0, 7, 0, 8),
-                Child = root,
-            };
-            AutomationProperties.SetAutomationId(border, "ClipboardSnippetRow");
-            return border;
-        }
-
-        private Button MakeAction(string text, string styleKey, string automationName,
-            RoutedEventHandler handler, bool bold = false)
-        {
-            var button = new Button
-            {
-                Style = (Style)FindResource(styleKey),
-                Content = text,
-                FontSize = 10,
-                FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
-                Padding = new Thickness(2, 1, 2, 1),
-                Margin = new Thickness(0, 0, 9, 0),
-            };
-            AutomationProperties.SetName(button, automationName);
-            button.Click += handler;
-            return button;
+            Border card = ClipboardUi.Card(this, snippet.Title, _module.Config.ShowPreviews ? snippet.Content : null, false, meta,
+                snippet.IsPinned, item, () => CopySnippet(snippet), () => TypeSnippet(snippet), icons);
+            AutomationProperties.SetAutomationId(card, "ClipboardSnippetRow");
+            return card;
         }
 
         private void CopyHistory(ClipboardEntry entry)
@@ -456,7 +288,7 @@ namespace RightDock.Modules.SmartClipboard
             if (!string.Equals(_pendingDeleteId, entry.Id, StringComparison.Ordinal))
             {
                 _pendingDeleteId = entry.Id;
-                ShowStatus("Click \"Confirm\" to delete this clipboard item.");
+                ShowStatus("Click \"Confirm delete\" to remove this clipboard item.");
                 Refresh();
                 return;
             }
@@ -472,7 +304,7 @@ namespace RightDock.Modules.SmartClipboard
             if (!string.Equals(_pendingDeleteId, snippet.Id, StringComparison.Ordinal))
             {
                 _pendingDeleteId = snippet.Id;
-                ShowStatus("Click \"Confirm\" to delete this snippet.");
+                ShowStatus("Click \"Confirm delete\" to remove this snippet.");
                 Refresh();
                 return;
             }
@@ -506,11 +338,6 @@ namespace RightDock.Modules.SmartClipboard
             ClearButton.Content = "Clear all";
         }
 
-        private void Manager_Click(object sender, RoutedEventArgs e)
-        {
-            _module.OpenManager();
-        }
-
         private void Settings_Click(object sender, RoutedEventArgs e)
         {
             _module.OpenSettings();
@@ -525,10 +352,7 @@ namespace RightDock.Modules.SmartClipboard
 
         private void ShowStatus(string text, bool error = false)
         {
-            StatusText.Text = text ?? string.Empty;
-            StatusText.Foreground = error
-                ? ModuleUtil.Brush("#FF6B78")
-                : ModuleUtil.Brush("#1FD8A0");
+            PanelUi.SetStatus(StatusText, text, error);
             StatusText.Visibility = Visibility.Visible;
 
             _statusTimer.Stop();

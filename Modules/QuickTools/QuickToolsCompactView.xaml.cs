@@ -8,7 +8,7 @@ using System.Windows.Input;
 
 namespace RightDock.Modules.QuickTools
 {
-    public partial class QuickToolsCompactView : UserControl
+    public partial class QuickToolsCompactView : UserControl, IPanelHeadline
     {
         private readonly QuickToolsModule _module;
         private readonly List<ToggleButton> _patternChips = new List<ToggleButton>();
@@ -22,6 +22,19 @@ namespace RightDock.Modules.QuickTools
 
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
+        }
+
+        public string Headline { get; private set; }
+
+        public string HeadlineDetail { get; private set; }
+
+        public event Action HeadlineChanged;
+
+        private void SetHeadline(string headline, string detail)
+        {
+            Headline = headline;
+            HeadlineDetail = detail;
+            HeadlineChanged?.Invoke();
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -42,9 +55,7 @@ namespace RightDock.Modules.QuickTools
             _syncing = true;
             try
             {
-                int count = _module.NoteCount();
-                NoteCountText.Text = count == 0 ? string.Empty : count + " saved";
-
+                SetHeadline(_module.PanelHeadline, _module.PanelDetail);
                 BuildPatterns();
                 UpdateBreathUi();
                 UpdateScreenBreakUi();
@@ -89,26 +100,24 @@ namespace RightDock.Modules.QuickTools
 
             if (active)
             {
-                PhaseText.Text = _module.BreathPhaseName;
-                BreathMetaText.Text = _module.BreathSecondsLeft + " s left · " + _module.SelectedPattern.Name;
-                CycleText.Text = "Cycle " + _module.BreathCycle + " / " + _module.BreathTotalCycles;
-                PhaseProgress.Maximum = Math.Max(1, _module.BreathPhaseSeconds);
-                PhaseProgress.Value = Math.Max(0, _module.BreathPhaseSeconds - _module.BreathSecondsLeft);
+                PhaseText.Text = _module.IsPaused ? "Paused" : _module.BreathPhaseName;
+                BreathMetaText.Text = _module.SelectedPattern.Name;
+                CycleText.Text = "Cycle " + _module.BreathCycle + " of " + _module.BreathTotalCycles;
             }
             else
             {
-                PhaseText.Text = "Ready";
+                PhaseText.Text = "Breathe";
                 BreathMetaText.Text = string.IsNullOrWhiteSpace(_module.BreathStatus)
-                    ? "Pick a pattern and start."
+                    ? _module.SelectedPattern.Detail
                     : _module.BreathStatus;
                 CycleText.Text = string.Empty;
-                PhaseProgress.Value = 0;
             }
 
-            StartButton.IsEnabled = !active;
-            PauseButton.IsEnabled = active;
+            Circle.Update(_module);
+            StartButton.Visibility = active ? Visibility.Collapsed : Visibility.Visible;
+            PauseButton.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
             PauseButton.Content = _module.IsPaused ? "Resume" : "Pause";
-            StopButton.IsEnabled = active;
+            StopButton.Visibility = PauseButton.Visibility;
 
             foreach (ToggleButton chip in _patternChips)
             {
@@ -134,13 +143,7 @@ namespace RightDock.Modules.QuickTools
         private void UpdateScreenBreakUi()
         {
             ScreenBreakToggle.IsChecked = _module.ScreenBreakEnabled;
-            ScreenBreakToggle.Content = _module.ScreenBreakEnabled ? "On" : "Off";
             NextBreakText.Text = _module.NextBreakText;
-
-            int breaks = _module.BreaksToday;
-            BreaksTodayText.Text = breaks == 0
-                ? string.Empty
-                : breaks + (breaks == 1 ? " break today" : " breaks today");
 
             int minutes = _module.ScreenBreakMinutes;
             Minutes15.IsChecked = minutes == 15;
@@ -205,7 +208,7 @@ namespace RightDock.Modules.QuickTools
             UpdateCycleChips();
         }
 
-        private void ScreenBreak_Click(object sender, RoutedEventArgs e)
+        private void ScreenBreak_Changed(object sender, RoutedEventArgs e)
         {
             if (_syncing) return;
             _module.SetScreenBreakEnabled(ScreenBreakToggle.IsChecked == true);
@@ -226,11 +229,6 @@ namespace RightDock.Modules.QuickTools
         {
             if (_syncing) return;
             _module.FireBreakNow();
-        }
-
-        private void Open_Click(object sender, RoutedEventArgs e)
-        {
-            _module.OpenExpandedView();
         }
     }
 }

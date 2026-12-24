@@ -50,10 +50,10 @@ namespace RightDock.Modules.QuickTools
 
         private static readonly BreathingPattern[] PatternList =
         {
-            new BreathingPattern("box", "Box", "4-4-4-4 · steady", 4, 4, 4, 4),
-            new BreathingPattern("478", "4-7-8", "Relaxing · longer exhale", 4, 7, 8, 0),
-            new BreathingPattern("calm", "Calm", "4 in · 6 out", 4, 0, 6, 0),
-            new BreathingPattern("coherent", "Coherent", "5 in · 5 out", 5, 0, 5, 0),
+            new BreathingPattern("box", "Box", "4-4-4-4, steady", 4, 4, 4, 4),
+            new BreathingPattern("478", "4-7-8", "Relaxing, longer exhale", 4, 7, 8, 0),
+            new BreathingPattern("calm", "Calm", "4 in, 6 out", 4, 0, 6, 0),
+            new BreathingPattern("coherent", "Coherent", "5 in, 5 out", 5, 0, 5, 0),
         };
 
         private ModuleContext _context;
@@ -155,6 +155,28 @@ namespace RightDock.Modules.QuickTools
                 TimeSpan left = _nextBreakUtc - DateTime.UtcNow;
                 if (left.TotalMinutes < 1) return "In less than a minute";
                 return "Next " + local.ToString("HH:mm");
+            }
+        }
+
+        internal string PanelHeadline
+        {
+            get
+            {
+                if (!_config.ScreenBreakEnabled) return "Take a breather";
+                return _nextBreakUtc <= DateTime.UtcNow
+                    ? "Break time"
+                    : "Next break " + _nextBreakUtc.ToLocalTime().ToString("HH:mm");
+            }
+        }
+
+        internal string PanelDetail
+        {
+            get
+            {
+                int breaks = BreaksToday;
+                return breaks == 0
+                    ? "Breathing, screen breaks and a quick note"
+                    : breaks + (breaks == 1 ? " screen break today" : " screen breaks today");
             }
         }
 
@@ -295,7 +317,7 @@ namespace RightDock.Modules.QuickTools
             if (wasActive && save && cycles > 0 && seconds > 0)
             {
                 _breathing?.Add(pattern.Key, pattern.Name, cycles, seconds, started, DateTime.UtcNow);
-                _breathStatus = "Session saved · " + cycles + (cycles == 1 ? " cycle · " : " cycles · ")
+                _breathStatus = "Session saved, " + cycles + (cycles == 1 ? " cycle, " : " cycles, ")
                     + ModuleUtil.FormatDuration(seconds);
             }
             else if (wasActive)
@@ -403,7 +425,7 @@ namespace RightDock.Modules.QuickTools
             _cyclesCompleted = 0;
 
             _breathing?.Add(pattern.Key, pattern.Name, cycles, seconds, started, DateTime.UtcNow);
-            _breathStatus = "Complete · " + cycles + (cycles == 1 ? " cycle · " : " cycles · ")
+            _breathStatus = "Complete, " + cycles + (cycles == 1 ? " cycle, " : " cycles, ")
                 + ModuleUtil.FormatDuration(seconds);
 
             Changed?.Invoke();

@@ -73,9 +73,8 @@ namespace RightDock.Services
 
         private void Reposition()
         {
-            Rect work = SystemParameters.WorkArea;
-            double right = work.Right - 10;
-            double bottom = work.Bottom - 10;
+            ScreenFit.Area area = ScreenFit.Primary();
+            double bottom = area.Height - 10;
 
             for (int i = _active.Count - 1; i >= 0; i--)
             {
@@ -83,8 +82,7 @@ namespace RightDock.Services
                 if (!toast.IsLoaded) continue;
 
                 double height = toast.ActualHeight;
-                toast.Left = right - toast.ActualWidth;
-                toast.Top = bottom - height;
+                ScreenFit.MoveTo(toast, area, area.Width - 10 - toast.ActualWidth, bottom - height);
                 bottom -= height + 8;
             }
         }

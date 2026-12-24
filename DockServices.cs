@@ -35,6 +35,10 @@ namespace RightDock
 
         internal ModuleManager Modules { get; }
 
+        /// <summary>The clipboard module, for its pill switch in Settings; null when not registered.</summary>
+        internal Modules.SmartClipboard.SmartClipboardModule Clipboard =>
+            Modules.Find("smart-clipboard")?.Module as Modules.SmartClipboard.SmartClipboardModule;
+
         internal void Start()
         {
             Modules.Start();

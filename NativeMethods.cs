@@ -46,6 +46,10 @@ namespace RightDock
         public const int VK_RMENU = 0xA5;
         public const int VK_LWIN = 0x5B;
         public const int VK_RWIN = 0x5C;
+        public const int VK_LBUTTON = 0x01;
+        public const int VK_RBUTTON = 0x02;
+        public const int VK_BACK = 0x08;
+        public const int VK_V = 0x56;
         public const int VK_ESCAPE = 0x1B;
         public const int VK_RETURN = 0x0D;
         public const int VK_TAB = 0x09;
@@ -62,6 +66,9 @@ namespace RightDock
 
         public const int MONITOR_DEFAULTTONEAREST = 0x00000002;
         public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+        public const int SWP_NOSIZE = 0x0001;
+        public const int SWP_NOMOVE = 0x0002;
+        public const int SWP_NOZORDER = 0x0004;
         public const int SWP_NOACTIVATE = 0x0010;
         public const int SWP_SHOWWINDOW = 0x0040;
 
@@ -193,8 +200,20 @@ namespace RightDock
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
 
+        [DllImport("shcore.dll")]
+        public static extern int GetDpiForMonitor(IntPtr hMonitor, int dpiType, out uint dpiX, out uint dpiY);
+
         [DllImport("user32.dll")]
         public static extern bool GetCursorPos(out POINT lpPoint);
+
+        [DllImport("user32.dll")]
+        public static extern short GetAsyncKeyState(int vKey);
+
+        public const uint GW_HWNDPREV = 3;
+        public const uint GW_OWNER = 4;
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
 
         [DllImport("user32.dll")]
         public static extern IntPtr GetForegroundWindow();

@@ -193,7 +193,7 @@ namespace RightDock.Modules.Reminders
                 : item.Notes.Trim();
 
             _context?.Sounds?.PlayReminder();
-            _context?.Notifications?.Show("Reminder · " + item.Title, message,
+            _context?.Notifications?.Show("Reminder: " + item.Title, message,
                 () => _context.OpenExpanded?.Invoke(Id));
 
             Changed?.Invoke();

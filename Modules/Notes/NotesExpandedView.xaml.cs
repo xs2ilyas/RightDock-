@@ -9,14 +9,8 @@ using RightDock.Data;
 
 namespace RightDock.Modules.Notes
 {
-    public partial class NotesExpandedView : UserControl
+    public partial class NotesExpandedView : UserControl, IPanelHeadline
     {
-        private static readonly Brush RowTitleBrush = ModuleUtil.Brush("#EEF1F6");
-        private static readonly Brush RowMetaBrush = ModuleUtil.Brush("#7D8798");
-        private static readonly Brush PinBrush = ModuleUtil.Brush("#1FD8A0");
-        private static readonly Brush SelectedRowBrush = ModuleUtil.Brush("#16FFFFFF");
-        private static readonly Brush DividerBrush = ModuleUtil.Brush("#1AFFFFFF");
-
         private readonly NotesModule _module;
         private string _editingId;
         private bool _editingArchived;
@@ -30,6 +24,19 @@ namespace RightDock.Modules.Notes
 
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
+        }
+
+        public string Headline { get; private set; }
+
+        public string HeadlineDetail { get; private set; }
+
+        public event Action HeadlineChanged;
+
+        private void SetHeadline(string headline, string detail)
+        {
+            Headline = headline;
+            HeadlineDetail = detail;
+            HeadlineChanged?.Invoke();
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -64,16 +71,12 @@ namespace RightDock.Modules.Notes
                 BuildCategoryFilters();
 
                 ArchivedChip.IsChecked = _module.ShowArchived;
+                List<NoteItem> all = _module.QueryAll();
                 int archivedCount = _module.ArchivedCount();
-                ArchiveCountText.Text = archivedCount == 0
-                    ? "No archived notes"
-                    : archivedCount + (archivedCount == 1 ? " archived note" : " archived notes");
+                ArchivedChip.Content = archivedCount == 0 ? "Archived" : "Archived (" + archivedCount + ")";
+                SetHeadline(NoteUi.Count(all.Count), NoteUi.CountDetail(all));
 
                 List<NoteItem> notes = _module.Query();
-                ListCountText.Text = notes.Count == 0
-                    ? string.Empty
-                    : notes.Count + " note" + (notes.Count == 1 ? string.Empty : "s")
-                        + (_module.ShowArchived ? " in archive" : string.Empty);
                 EmptyText.Visibility = notes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 EmptyText.Text = _module.ShowArchived
                     ? "No archived notes."
@@ -84,7 +87,14 @@ namespace RightDock.Modules.Notes
                 NotePanel.Children.Clear();
                 foreach (NoteItem note in notes)
                 {
-                    NotePanel.Children.Add(BuildRow(note));
+                    bool selected = string.Equals(note.Id, _editingId, StringComparison.Ordinal);
+                    NotePanel.Children.Add(NoteUi.Tile(this, note, selected,
+                        () =>
+                        {
+                            LoadEditor(note.Id);
+                            Refresh();
+                        },
+                        () => _module.SetPinned(note.Id, !note.IsPinned)));
                 }
 
                 if (!string.IsNullOrEmpty(_editingId) && _module.Get(_editingId) == null)
@@ -143,112 +153,6 @@ namespace RightDock.Modules.Notes
             };
 
             return chip;
-        }
-
-        private FrameworkElement BuildRow(NoteItem note)
-        {
-            bool selected = string.Equals(note.Id, _editingId, StringComparison.Ordinal);
-
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var pin = new Border
-            {
-                Width = 6,
-                Height = 6,
-                CornerRadius = new CornerRadius(3),
-                Background = note.IsPinned ? PinBrush : Brushes.Transparent,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            if (note.IsPinned) pin.ToolTip = "Pinned";
-
-            var text = new StackPanel { Margin = new Thickness(8, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock
-            {
-                Text = note.DisplayTitle,
-                Foreground = RowTitleBrush,
-                FontSize = 12.5,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            });
-
-            string meta = BuildMeta(note);
-            if (!string.IsNullOrEmpty(meta))
-            {
-                text.Children.Add(new TextBlock
-                {
-                    Text = meta,
-                    Foreground = RowMetaBrush,
-                    FontSize = 10.5,
-                    Margin = new Thickness(0, 2, 0, 0),
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                });
-            }
-            Grid.SetColumn(text, 1);
-
-            var pinButton = new Button
-            {
-                Style = (Style)FindResource("MdGhostButton"),
-                Content = note.IsPinned ? "Unpin" : "Pin",
-                FontSize = 10,
-                VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = note.IsPinned ? "Unpin this note" : "Pin this note",
-            };
-            AutomationProperties.SetName(pinButton, "Pin note " + note.DisplayTitle);
-            pinButton.Click += (_, __) =>
-            {
-                if (!_syncing) _module.SetPinned(note.Id, !note.IsPinned);
-            };
-            Grid.SetColumn(pinButton, 2);
-
-            grid.Children.Add(pin);
-            grid.Children.Add(text);
-            grid.Children.Add(pinButton);
-
-            var row = new Button
-            {
-                Style = (Style)FindResource("MdRowButton"),
-                Content = grid,
-                Background = selected ? SelectedRowBrush : Brushes.Transparent,
-                Tag = note.Id,
-            };
-            AutomationProperties.SetName(row, "Edit note " + note.DisplayTitle);
-            row.Click += (_, __) =>
-            {
-                if (_syncing) return;
-                LoadEditor(note.Id);
-                Refresh();
-            };
-
-            return new Border
-            {
-                BorderBrush = DividerBrush,
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                Child = row,
-            };
-        }
-
-        private static string BuildMeta(NoteItem note)
-        {
-            var parts = new List<string> { ModuleUtil.FormatHistoryTime(note.UpdatedUtc) };
-            if (!string.IsNullOrWhiteSpace(note.Category)) parts.Add(note.Category);
-            if (note.IsPinned) parts.Add("Pinned");
-            if (note.IsArchived) parts.Add("Archived");
-
-            string snippet = Snippet(note.Body);
-            if (!string.IsNullOrEmpty(snippet)) parts.Add(snippet);
-
-            return string.Join("  ·  ", parts);
-        }
-
-        private static string Snippet(string body)
-        {
-            if (string.IsNullOrWhiteSpace(body)) return null;
-
-            string text = body.Trim().Replace("\r", " ").Replace("\n", " ");
-            while (text.Contains("  ")) text = text.Replace("  ", " ");
-            return text.Length <= 60 ? text : text.Substring(0, 59) + "…";
         }
 
         private void LoadEditor(string noteId)

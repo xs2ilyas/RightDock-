@@ -23,7 +23,7 @@ namespace RightDock.Modules.SmartClipboard
         private TypingEngine _typing;
 
         private SmartClipboardConfig _config = new SmartClipboardConfig();
-        private TypingStatusWindow _pill;
+        private ClipboardPillWindow _pill;
         private DispatcherTimer _pillTimer;
 
         private bool _active;
@@ -43,6 +43,9 @@ namespace RightDock.Modules.SmartClipboard
         public override string IconKey => "lucide:clipboard-list";
 
         internal SmartClipboardConfig Config => _config;
+
+        /// <summary>True while the module is switched on.</summary>
+        internal bool IsActive => _active;
 
         internal bool IsTyping => _typing != null && _typing.IsActive;
 
@@ -67,11 +70,12 @@ namespace RightDock.Modules.SmartClipboard
             _typing = new TypingEngine();
             _typing.Progress += OnTypingProgress;
 
-            _pillTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2200) };
+            _pillTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1600) };
             _pillTimer.Tick += (_, __) =>
             {
                 _pillTimer.Stop();
-                CloseTypingPill();
+                _pill?.Rest();
+                ApplyPillSetting();
             };
 
             LoadConfig();
@@ -94,6 +98,7 @@ namespace RightDock.Modules.SmartClipboard
                 Log.Error("Could not start Smart Clipboard services.", ex);
             }
 
+            ApplyPillSetting();
             Changed?.Invoke();
         }
 
@@ -102,7 +107,7 @@ namespace RightDock.Modules.SmartClipboard
             _active = false;
 
             _typing?.Stop("Right Dock closed the typing job.");
-            CloseTypingPill();
+            ClosePill();
 
             _hook?.Stop();
             _foreground?.Stop();
@@ -362,28 +367,24 @@ namespace RightDock.Modules.SmartClipboard
             if (!ForegroundTracker.IsExternalWindow(target))
             {
                 Log.Info("Typing request ignored: no external target window is focused.");
-                error = "Focus the app you want to type into, then try again.";
+                error = "Click into the app you want to type in, then try again.";
                 return false;
             }
 
             _context?.ClosePopup?.Invoke(Id);
 
-            ShowTypingPill("Preparing to type…");
+            _pillTimer.Stop();
+            EnsurePill().ShowTyping(new TypingProgress
+            {
+                State = TypingState.Countdown,
+                Message = "Getting ready to type…",
+            });
             TypingChanged?.Invoke();
 
-            var options = new TypingOptions
+            if (!_typing.Start(text, target, _config.TypingOptions()))
             {
-                StartDelaySeconds = _config.StartDelaySeconds,
-                IntervalMs = _config.IntervalMs,
-                RandomVariation = _config.RandomVariation,
-                VariationIntensity = _config.VariationIntensity,
-                PunctuationPauses = _config.PunctuationPauses,
-                ParagraphPauses = _config.ParagraphPauses,
-            };
-
-            if (!_typing.Start(text, target, options))
-            {
-                CloseTypingPill();
+                _pill?.Rest();
+                ApplyPillSetting();
                 error = "Typing could not start.";
                 return false;
             }
@@ -439,8 +440,10 @@ namespace RightDock.Modules.SmartClipboard
         }
 
         internal void SaveTypingSettings(int startDelaySeconds, int intervalMs, bool randomVariation,
-            string intensity, bool punctuationPauses, bool paragraphPauses)
+            string intensity, bool punctuationPauses, bool paragraphPauses, bool naturalPauses, string mistakes)
         {
+            _config.NaturalPauses = naturalPauses;
+            _config.TypingMistakes = mistakes;
             _config.StartDelaySeconds = startDelaySeconds;
             _config.IntervalMs = intervalMs;
             _config.RandomVariation = randomVariation;
@@ -514,17 +517,15 @@ namespace RightDock.Modules.SmartClipboard
 
         private void OnEscapePressed()
         {
-            if (_typing != null && _typing.IsActive)
-            {
-                _typing.Stop("Typing stopped with Escape.");
-            }
+            if (_typing != null && _typing.IsActive) _typing.Stop("Typing stopped with Escape.");
+            else _pill?.Rest();
         }
 
         private void OnTypingProgress(TypingProgress progress)
         {
             if (progress == null) return;
 
-            _pill?.Update(progress);
+            _pill?.ShowTyping(progress);
 
             bool terminal = progress.State == TypingState.Completed
                 || progress.State == TypingState.Stopped
@@ -534,40 +535,72 @@ namespace RightDock.Modules.SmartClipboard
             {
                 TypingChanged?.Invoke();
                 _pillTimer.Stop();
+                _pillTimer.Interval = TimeSpan.FromMilliseconds(progress.State == TypingState.Failed ? 5000 : 1600);
                 _pillTimer.Start();
             }
         }
 
-        private void ShowTypingPill(string message)
+        // ---- Pill --------------------------------------------------------------------------
+
+        /// <summary>
+        /// The pill rests at the bottom of the screen when it is switched on in Settings. Typing
+        /// always borrows it to show progress, and then it goes away again if it is switched off.
+        /// </summary>
+        internal void ApplyPillSetting()
         {
-            _pillTimer.Stop();
+            if (_typing != null && _typing.IsActive) return;
 
-            if (_pill != null)
-            {
-                CloseTypingPill();
-            }
-
-            _pill = new TypingStatusWindow();
-            _pill.StopRequested += StopTyping;
-            _pill.PauseRequested += PauseTyping;
-            _pill.ResumeRequested += ResumeTyping;
-            _pill.Update(new TypingProgress
-            {
-                State = TypingState.Countdown,
-                Sent = 0,
-                Total = 0,
-                Message = message ?? "Preparing to type…",
-            });
-            _pill.ShowPill();
+            if (_active && _context?.Settings?.ClipboardPillEnabled == true) EnsurePill();
+            else ClosePill();
         }
 
-        private void CloseTypingPill()
+        internal void TurnOffPill()
+        {
+            if (_context?.Settings == null) return;
+            _context.Settings.ClipboardPillEnabled = false;
+            SettingsStore.Save(_context.Settings);
+            ApplyPillSetting();
+        }
+
+        /// <summary>
+        /// The last text copied anywhere: not pinned items and not snippets. Null when there is none.
+        /// </summary>
+        internal ClipboardEntry LastCopied()
+        {
+            if (_config.MonitoringEnabled) return _history?.Latest();
+
+            // Without a history the clipboard itself is the only place to look.
+            try
+            {
+                string text = Clipboard.ContainsText() ? Clipboard.GetText() : null;
+                return string.IsNullOrWhiteSpace(text) ? null : new ClipboardEntry { Content = text };
+            }
+            catch (COMException)
+            {
+                return null;
+            }
+        }
+
+        private ClipboardPillWindow EnsurePill()
+        {
+            if (_pill != null) return _pill;
+
+            var pill = new ClipboardPillWindow(this);
+            pill.Closed += (_, __) =>
+            {
+                if (ReferenceEquals(_pill, pill)) _pill = null;
+            };
+            _pill = pill;
+            pill.Present();
+            return pill;
+        }
+
+        private void ClosePill()
         {
             _pillTimer?.Stop();
-
-            TypingStatusWindow pill = _pill;
+            ClipboardPillWindow pill = _pill;
             _pill = null;
-            pill?.ClosePill();
+            pill?.Close();
         }
 
         private void ApplyMonitoring()
@@ -656,7 +689,7 @@ namespace RightDock.Modules.SmartClipboard
                 parts.Add(string.Join(", ", snippet.Tags));
             }
 
-            return string.Join(" · ", parts);
+            return string.Join(", ", parts);
         }
 
         private void LoadConfig()

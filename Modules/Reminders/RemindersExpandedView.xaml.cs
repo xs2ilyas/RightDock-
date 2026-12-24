@@ -9,14 +9,8 @@ using RightDock.Data;
 
 namespace RightDock.Modules.Reminders
 {
-    public partial class RemindersExpandedView : UserControl
+    public partial class RemindersExpandedView : UserControl, IPanelHeadline
     {
-        private static readonly Brush RowTitleBrush = ModuleUtil.Brush("#EEF1F6");
-        private static readonly Brush RowMetaBrush = ModuleUtil.Brush("#7D8798");
-        private static readonly Brush OverdueBrush = ModuleUtil.Brush("#FF6B78");
-        private static readonly Brush SelectedRowBrush = ModuleUtil.Brush("#16FFFFFF");
-        private static readonly Brush DividerBrush = ModuleUtil.Brush("#1AFFFFFF");
-
         private readonly RemindersModule _module;
         private string _editingId;
         private string _recurrence = "none";
@@ -32,6 +26,19 @@ namespace RightDock.Modules.Reminders
 
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
+        }
+
+        public string Headline { get; private set; }
+
+        public string HeadlineDetail { get; private set; }
+
+        public event Action HeadlineChanged;
+
+        private void SetHeadline(string headline, string detail)
+        {
+            Headline = headline;
+            HeadlineDetail = detail;
+            HeadlineChanged?.Invoke();
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -66,10 +73,12 @@ namespace RightDock.Modules.Reminders
 
                 ReminderPanel.Children.Clear();
 
+                List<ReminderItem> active = _module.Active();
+                SetHeadline(ReminderUi.Headline(active), ReminderUi.HeadlineDetail(active));
+
                 if (_view == "history")
                 {
                     List<ReminderItem> history = _module.History();
-                    ListCountText.Text = history.Count == 0 ? string.Empty : history.Count + " completed";
                     EmptyText.Text = "Completed reminders appear here.";
                     EmptyText.Visibility = history.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -80,14 +89,23 @@ namespace RightDock.Modules.Reminders
                 }
                 else
                 {
-                    List<ReminderItem> active = _module.Active();
-                    ListCountText.Text = active.Count == 0 ? string.Empty : active.Count + " active";
                     EmptyText.Text = "No active reminders.";
                     EmptyText.Visibility = active.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
                     foreach (ReminderItem item in active)
                     {
-                        ReminderPanel.Children.Add(BuildActiveRow(item));
+                        bool selected = string.Equals(item.Id, _editingId, StringComparison.Ordinal);
+                        ReminderPanel.Children.Add(ReminderUi.Row(this, item, selected,
+                            () =>
+                            {
+                                if (!_syncing) _module.Complete(item.Id);
+                            },
+                            minutes => _module.Snooze(item.Id, minutes),
+                            () =>
+                            {
+                                LoadEditor(item.Id);
+                                Refresh();
+                            }));
                     }
                 }
 
@@ -103,94 +121,8 @@ namespace RightDock.Modules.Reminders
             }
         }
 
-        private FrameworkElement BuildActiveRow(ReminderItem item)
-        {
-            bool selected = string.Equals(item.Id, _editingId, StringComparison.Ordinal);
-
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var check = new ToggleButton
-            {
-                Style = (Style)FindResource("MdRoundCheck"),
-                IsChecked = false,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            AutomationProperties.SetName(check, "Complete reminder " + item.Title);
-            check.Click += (_, __) =>
-            {
-                if (!_syncing) _module.Complete(item.Id);
-            };
-
-            var text = new StackPanel { Margin = new Thickness(9, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock
-            {
-                Text = item.Title,
-                Foreground = RowTitleBrush,
-                FontSize = 12.5,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            });
-            text.Children.Add(new TextBlock
-            {
-                Text = BuildActiveMeta(item),
-                Foreground = item.IsOverdue ? OverdueBrush : RowMetaBrush,
-                FontSize = 10.5,
-                Margin = new Thickness(0, 2, 0, 0),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            });
-            Grid.SetColumn(text, 1);
-
-            var snooze = new Button
-            {
-                Style = (Style)FindResource("MdGhostButton"),
-                Content = "Snooze",
-                FontSize = 10.5,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            AutomationProperties.SetName(snooze, "Snooze " + item.Title);
-            snooze.Click += (_, __) => OpenSnoozeMenu(snooze, item);
-            Grid.SetColumn(snooze, 2);
-
-            grid.Children.Add(check);
-            grid.Children.Add(text);
-            grid.Children.Add(snooze);
-
-            var row = new Button
-            {
-                Style = (Style)FindResource("MdRowButton"),
-                Content = grid,
-                Background = selected ? SelectedRowBrush : Brushes.Transparent,
-                Tag = item.Id,
-            };
-            AutomationProperties.SetName(row, "Edit reminder " + item.Title);
-            row.Click += (_, __) =>
-            {
-                if (_syncing) return;
-                LoadEditor(item.Id);
-                Refresh();
-            };
-
-            return new Border
-            {
-                BorderBrush = DividerBrush,
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                Child = row,
-            };
-        }
-
         private FrameworkElement BuildHistoryRow(ReminderItem item)
         {
-            var text = new StackPanel();
-            text.Children.Add(new TextBlock
-            {
-                Text = item.Title,
-                Foreground = RowTitleBrush,
-                FontSize = 12.5,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            });
-
             var parts = new List<string>();
             if (item.CompletedUtc.HasValue)
             {
@@ -201,57 +133,18 @@ namespace RightDock.Modules.Reminders
                 parts.Add(ModuleUtil.RecurrenceLabel(item.Recurrence));
             }
 
-            text.Children.Add(new TextBlock
-            {
-                Text = string.Join("  ·  ", parts),
-                Foreground = RowMetaBrush,
-                FontSize = 10.5,
-                Margin = new Thickness(0, 2, 0, 0),
-            });
+            var text = new StackPanel();
+            text.Children.Add(PanelUi.Title(item.Title, done: true));
+            text.Children.Add(PanelUi.Meta(string.Join(", ", parts)));
 
             return new Border
             {
-                BorderBrush = DividerBrush,
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(9, 7, 9, 7),
+                Background = Palette.Card,
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12, 9, 12, 9),
+                Margin = new Thickness(0, 0, 0, 6),
                 Child = text,
             };
-        }
-
-        private static string BuildActiveMeta(ReminderItem item)
-        {
-            var parts = new List<string>();
-
-            if (item.SnoozeUntilUtc.HasValue)
-            {
-                parts.Add("Snoozed · " + ModuleUtil.FormatDue(item.SnoozeUntilUtc));
-            }
-            else
-            {
-                parts.Add((item.IsOverdue ? "Overdue · " : string.Empty) + ModuleUtil.FormatDue(item.DueUtc));
-            }
-
-            if (!string.IsNullOrWhiteSpace(item.Recurrence) && item.Recurrence != "none")
-            {
-                parts.Add(ModuleUtil.RecurrenceLabel(item.Recurrence));
-            }
-
-            return string.Join("  ·  ", parts);
-        }
-
-        private void OpenSnoozeMenu(FrameworkElement anchor, ReminderItem item)
-        {
-            var menu = new ContextMenu();
-            foreach ((string label, int minutes) in new[] { ("5 minutes", 5), ("10 minutes", 10), ("30 minutes", 30), ("1 hour", 60) })
-            {
-                var entry = new MenuItem { Header = label };
-                entry.Click += (_, __) => _module.Snooze(item.Id, minutes);
-                menu.Items.Add(entry);
-            }
-
-            menu.PlacementTarget = anchor;
-            menu.Placement = PlacementMode.Bottom;
-            menu.IsOpen = true;
         }
 
         private void LoadEditor(string reminderId)

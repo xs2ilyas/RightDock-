@@ -1,11 +1,12 @@
 <Window x:Class="RightDock.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:RightDock"
         Title="Settings"
         Width="600" Height="630"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="Manual"
-        FontFamily="Segoe UI Variable Text, Segoe UI"
+        FontFamily="{StaticResource Rd.Font}"
         TextOptions.TextFormattingMode="Display"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
 
@@ -47,7 +48,7 @@
 
         <Style x:Key="LinkButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#1FD8A0"/>
+            <Setter Property="Foreground" Value="{StaticResource Rd.Accent}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="FontSize" Value="11.5"/>
@@ -62,7 +63,7 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Foreground" Value="#46E3B4"/>
+                    <Setter Property="Foreground" Value="{StaticResource Rd.AccentHover}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -119,7 +120,7 @@
                             <Border Width="30" Height="30" CornerRadius="15"
                                     Background="{TemplateBinding Background}"
                                     BorderBrush="#2EFFFFFF" BorderThickness="1">
-                                <TextBlock x:Name="Check" Text="&#xE73E;" FontFamily="Segoe Fluent Icons"
+                                <TextBlock x:Name="Check" Text="&#xE73E;" FontFamily="{StaticResource Rd.Icons}"
                                            FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
                                            Foreground="{TemplateBinding Foreground}" Visibility="Collapsed"/>
                             </Border>
@@ -150,7 +151,7 @@
                         <Border x:Name="Ring" CornerRadius="13" BorderThickness="2" BorderBrush="Transparent">
                             <Border Width="20" Height="20" CornerRadius="10"
                                     Background="{TemplateBinding Background}">
-                                <TextBlock x:Name="Check" Text="&#xE73E;" FontFamily="Segoe Fluent Icons"
+                                <TextBlock x:Name="Check" Text="&#xE73E;" FontFamily="{StaticResource Rd.Icons}"
                                            FontSize="9" HorizontalAlignment="Center" VerticalAlignment="Center"
                                            Foreground="White" Visibility="Collapsed"/>
                             </Border>
@@ -266,8 +267,12 @@
                     CornerRadius="12" Padding="16,14,10,14">
             <Grid>
 
-                <StackPanel x:Name="PageGeneral" Visibility="Visible">
-                    <TextBlock Style="{StaticResource SectionTitle}" Text="BEHAVIOR"/>
+                <ScrollViewer x:Name="PageGeneral" Visibility="Visible"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="0,0,6,0">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Behavior"/>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -283,15 +288,67 @@
                     </Grid>
                     <Border Style="{StaticResource Divider}"/>
                     <TextBlock Foreground="{StaticResource Rd.TextMuted}" FontSize="11" TextWrapping="Wrap" LineHeight="17"
-                               Text="While hidden, the 50 px strip is released so maximized windows use the full width. Move the mouse to the right screen edge to bring the dock back."/>
+                               Text="While hidden, the dock gives its space back, so maximized windows use the full width. Move the mouse to the right screen edge to bring it back."/>
+
+                    <Border Style="{StaticResource Divider}"/>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Clipboard pill"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource RowLabel}" Text="Show the pill"/>
+                            <TextBlock Style="{StaticResource RowDescription}"
+                                       Text="A small pill at the bottom of the screen. Click it to copy or type the last text you copied."/>
+                        </StackPanel>
+                        <ToggleButton x:Name="PillToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                                      VerticalAlignment="Center" AutomationProperties.Name="Show the clipboard pill"
+                                      AutomationProperties.AutomationId="ClipboardPillToggle"/>
+                    </Grid>
+                    <TextBlock x:Name="PillHint" Style="{StaticResource RowDescription}" Margin="2,10,0,0"
+                               Text="Smart Clipboard is turned off, so the pill stays hidden. Turn it on under Modules."
+                               Visibility="Collapsed"/>
+
+                    <Border Style="{StaticResource Divider}"/>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Focus timer"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource RowLabel}" Text="Show a message when time is up"/>
+                            <TextBlock Style="{StaticResource RowDescription}"
+                                       Text="It stays on screen until you start the break or the next focus session."/>
+                        </StackPanel>
+                        <ToggleButton x:Name="FocusAskToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                                      VerticalAlignment="Center" AutomationProperties.Name="Show a message when time is up"
+                                      AutomationProperties.AutomationId="FocusAskToggle"/>
+                    </Grid>
                 </StackPanel>
+                </ScrollViewer>
 
                 <ScrollViewer x:Name="PageAppearance" Visibility="Collapsed"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled"
                               Padding="0,0,6,0">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource SectionTitle}" Text="DOCK COLOR"/>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Dock width"/>
+                    <TextBlock Style="{StaticResource RowDescription}" Margin="2,0,0,6"
+                               Text="Buttons follow the width, and icons shrink when a narrow dock has no room for them."/>
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox x:Name="DockWidthCombo" Style="{StaticResource SoundCombo}"
+                                  HorizontalAlignment="Left"
+                                  AutomationProperties.Name="Dock width"
+                                  AutomationProperties.AutomationId="DockWidthCombo"/>
+                        <local:SizeStepper x:Name="DockWidthStepper" Margin="12,0,0,0" Visibility="Collapsed"/>
+                    </StackPanel>
+                    <TextBlock x:Name="DockWidthHint" Style="{StaticResource RowDescription}" Margin="2,8,0,0"
+                               Visibility="Collapsed"
+                               Text="Any width from 28 to 100 px. Type a number or use − and +."/>
+                    <Border Style="{StaticResource Divider}"/>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Dock color"/>
                     <TextBlock Style="{StaticResource RowDescription}" Margin="2,0,0,6"
                                Text="The background of the whole dock."/>
                     <WrapPanel x:Name="DockSwatchPanel" Margin="0,4,0,0"/>
@@ -305,7 +362,7 @@
                                 AutomationProperties.Name="Reset dock color"/>
                     </StackPanel>
                     <Border Style="{StaticResource Divider}"/>
-                    <TextBlock Style="{StaticResource SectionTitle}" Text="ICON COLOR"/>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Icon color"/>
                     <TextBlock Style="{StaticResource RowDescription}" Margin="2,0,0,6"
                                Text="Applies to every line icon in the dock."/>
                     <WrapPanel x:Name="SwatchPanel" Margin="0,4,0,0"/>
@@ -314,7 +371,7 @@
                     <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left"
                             Margin="3,6,0,0" Content="Choose custom color…" Click="PickCustom_Click"/>
                     <Border Style="{StaticResource Divider}"/>
-                    <TextBlock Style="{StaticResource SectionTitle}" Text="ICON SIZE"/>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Icon size"/>
                     <TextBlock Style="{StaticResource RowDescription}" Margin="2,0,0,6"
                                Text="Sets the icon size for modules and pinned apps. Individual modules can override it."/>
                     <StackPanel Orientation="Horizontal">
@@ -322,25 +379,7 @@
                                   HorizontalAlignment="Left"
                                   AutomationProperties.Name="Dock icon size"
                                   AutomationProperties.AutomationId="IconSizeCombo"/>
-                        <StackPanel x:Name="CustomSizePanel" Orientation="Horizontal" Margin="12,0,0,0"
-                                    VerticalAlignment="Center" Visibility="Collapsed">
-                            <Button x:Name="SizeDownButton" Style="{StaticResource MdSecondaryButton}"
-                                    Width="32" Height="32" Padding="0" Click="SizeDown_Click"
-                                    ToolTip="Smaller" AutomationProperties.Name="Smaller icons">
-                                <TextBlock Text="&#xE738;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"/>
-                            </Button>
-                            <TextBox x:Name="CustomSizeBox" Style="{StaticResource MdInput}" Width="48" Height="32"
-                                     Margin="6,0,0,0" HorizontalContentAlignment="Center" MaxLength="2"
-                                     KeyDown="CustomSizeBox_KeyDown" LostKeyboardFocus="CustomSizeBox_LostFocus"
-                                     AutomationProperties.Name="Custom icon size in pixels"/>
-                            <TextBlock Text="px" Margin="6,0,6,0" VerticalAlignment="Center"
-                                       Foreground="{StaticResource Rd.TextMuted}" FontSize="12"/>
-                            <Button x:Name="SizeUpButton" Style="{StaticResource MdSecondaryButton}"
-                                    Width="32" Height="32" Padding="0" Click="SizeUp_Click"
-                                    ToolTip="Larger" AutomationProperties.Name="Larger icons">
-                                <TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11"/>
-                            </Button>
-                        </StackPanel>
+                        <local:SizeStepper x:Name="IconSizeStepper" Margin="12,0,0,0" Visibility="Collapsed"/>
                     </StackPanel>
                     <TextBlock x:Name="CustomSizeHint" Style="{StaticResource RowDescription}" Margin="2,8,0,0"
                                Visibility="Collapsed"
@@ -351,8 +390,12 @@
                 </StackPanel>
                 </ScrollViewer>
 
-                <StackPanel x:Name="PageStartup" Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource SectionTitle}" Text="WINDOWS STARTUP"/>
+                <ScrollViewer x:Name="PageStartup" Visibility="Collapsed"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="0,0,6,0">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Windows startup"/>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -373,13 +416,14 @@
                         <Run Text="Startup entry: "/><Run x:Name="StartupPathRun" Foreground="{StaticResource Rd.TextSecondary}"/>
                     </TextBlock>
                 </StackPanel>
+                </ScrollViewer>
 
                 <ScrollViewer x:Name="PageModules" Visibility="Collapsed"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled"
                               Padding="0,0,6,0">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="PRODUCTIVITY MODULES"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Modules"/>
                         <TextBlock x:Name="ModulesEmptyText" Style="{StaticResource RowDescription}"
                                    Margin="2,0,0,4"
                                    Text="No modules are registered yet."/>
@@ -395,7 +439,7 @@
                               HorizontalScrollBarVisibility="Disabled"
                               Padding="0,0,6,0">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="NOTIFICATIONS"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Notifications"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -419,7 +463,7 @@
                                    Text="Notifications appear as RightDock cards in the bottom-right corner and fade out after a few seconds. Clicking a card runs its action, such as opening the related module."/>
 
                         <Border Style="{StaticResource Divider}"/>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="SOUNDS"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Sounds"/>
                         <TextBlock Style="{StaticResource RowDescription}" Margin="2,0,0,10"
                                    Text="The end of every focus session and break rings three times, even while notifications are off. Reminders ring once and follow the notifications switch."/>
 
@@ -478,7 +522,7 @@
                               HorizontalScrollBarVisibility="Disabled"
                               Padding="0,0,6,0">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="LOCAL DATA"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Local data"/>
                         <TextBlock x:Name="DataPathText" Foreground="{StaticResource Rd.TextSecondary}" FontSize="10.5"
                                    TextWrapping="Wrap" LineHeight="15" Margin="2,0,0,0"/>
                         <TextBlock x:Name="DataSummaryText" Foreground="#C3CAD6" FontSize="11.5"
@@ -496,7 +540,7 @@
                         <TextBlock x:Name="DataStatusText" Margin="2,8,0,0" FontSize="11"
                                    TextWrapping="Wrap" Visibility="Collapsed"/>
                         <Border Style="{StaticResource Divider}"/>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="BACKUP"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Backup"/>
                         <TextBlock Style="{StaticResource RowDescription}" Margin="2,0,0,6"
                                    Text="Create one archive with the database, pins, settings and custom icons."/>
                         <Button x:Name="CreateBackupButton" Style="{StaticResource LinkButton}"
@@ -506,7 +550,7 @@
                         <TextBlock x:Name="BackupStatusText" Margin="2,8,0,0" FontSize="11"
                                    TextWrapping="Wrap" Visibility="Collapsed"/>
                         <Border Style="{StaticResource Divider}"/>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="RESTORE"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Restore"/>
                         <TextBlock Style="{StaticResource RowDescription}" Margin="2,0,0,6"
                                    Text="Restoring replaces current data and restarts RightDock. A safety copy of the current database is kept in the backup folder."/>
                         <Button x:Name="RestoreBackupButton" Style="{StaticResource LinkButton}"

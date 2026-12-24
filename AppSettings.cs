@@ -13,7 +13,14 @@ namespace RightDock
 
         public static readonly int[] IconSizeOptions = { 20, 26, 30, 34 };
 
-        // A custom icon size can be anything that still fits the 40 px dock button.
+        // Dock width in pixels at 100% scaling: a few common sizes, or any custom one.
+        public const int DefaultDockWidth = 50;
+        public const int MinDockWidth = 28;
+        public const int MaxDockWidth = 100;
+
+        public static readonly int[] DockWidthOptions = { 30, 40, 50, 60 };
+
+        // A custom icon size can be anything that still fits the 40 px button of the default dock.
         public const int MinCustomIconSize = 16;
         public const int MaxCustomIconSize = 40;
 
@@ -23,6 +30,8 @@ namespace RightDock
 
         public string IconColor { get; set; } = DefaultIconColor;
         public int IconSize { get; set; } = DefaultIconSize;
+
+        public int DockWidth { get; set; } = DefaultDockWidth;
 
         /// <summary>Dock background "#RRGGBB"; empty means the built-in navy gradient.</summary>
         public string DockColor { get; set; }
@@ -38,6 +47,12 @@ namespace RightDock
         public int BreakMinutes { get; set; } = 5;
         public bool AutoStartBreak { get; set; } = true;
         public bool AutoStartFocus { get; set; }
+
+        /// <summary>
+        /// When time is up, a message stays on screen and the next session waits for its button.
+        /// Off: a toast only, and the two auto-start settings decide.
+        /// </summary>
+        public bool FocusAskNext { get; set; } = true;
 
         // Focus window: pinned keeps it above other windows; the anchor is its top-right corner,
         // shared by the full panel and the compact bar so they open in the same place.
@@ -57,6 +72,9 @@ namespace RightDock
         /// <summary>Compact focus bar stands upright on the screen edge instead of lying flat.</summary>
         public bool FocusCompactVertical { get; set; }
 
+        /// <summary>Small pill at the bottom of the screen with the last copied text.</summary>
+        public bool ClipboardPillEnabled { get; set; }
+
         internal static bool IsHexColor(string value)
         {
             if (string.IsNullOrWhiteSpace(value) || value.Length != 7 || value[0] != '#') return false;
@@ -72,6 +90,26 @@ namespace RightDock
         {
             if (size <= 0) return DefaultIconSize;
             return Math.Max(MinCustomIconSize, Math.Min(MaxCustomIconSize, size));
+        }
+
+        public static int NormalizeDockWidth(int width)
+        {
+            if (width <= 0) return DefaultDockWidth;
+            return Math.Max(MinDockWidth, Math.Min(MaxDockWidth, width));
+        }
+
+        /// <summary>Size of the square dock buttons that suits a dock width (40 at the default 50).</summary>
+        internal static int DockButtonSize(int dockWidth)
+        {
+            int width = NormalizeDockWidth(dockWidth);
+            return width < DefaultDockWidth ? width - 6 : Math.Min(60, width - 10);
+        }
+
+        /// <summary>The chosen icon size, made smaller when the dock is too narrow for it.</summary>
+        internal static int FitIconSize(int iconSize, int dockWidth)
+        {
+            int button = DockButtonSize(dockWidth);
+            return Math.Min(NormalizeIconSize(iconSize), button < 40 ? button - 4 : button);
         }
     }
 
@@ -94,6 +132,7 @@ namespace RightDock
                     settings.IconColor = AppSettings.DefaultIconColor;
                 }
                 settings.IconSize = AppSettings.NormalizeIconSize(settings.IconSize);
+                settings.DockWidth = AppSettings.NormalizeDockWidth(settings.DockWidth);
                 if (!AppSettings.IsHexColor(settings.DockColor)) settings.DockColor = null;
                 if (!Ringtones.IsValid(settings.FocusSound)) settings.FocusSound = Ringtones.DefaultFocus;
                 if (Array.IndexOf(AppSettings.FocusMinuteOptions, settings.FocusMinutes) < 0) settings.FocusMinutes = 25;

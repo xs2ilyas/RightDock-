@@ -6,8 +6,6 @@ namespace RightDock
 {
     internal sealed class AppBarDock
     {
-        private const int WidthInDips = 50;
-
         private readonly IntPtr _hwnd;
         private readonly int _callbackMessage;
         private bool _registered;
@@ -17,6 +15,9 @@ namespace RightDock
             _hwnd = hwnd;
             _callbackMessage = callbackMessage;
         }
+
+        /// <summary>Dock width in WPF units.</summary>
+        public int Width { get; set; } = AppSettings.DefaultDockWidth;
 
         public bool IsRegistered => _registered;
 
@@ -48,7 +49,7 @@ namespace RightDock
             proposed.rc = monitor.rcMonitor;
             NativeMethods.SHAppBarMessage(NativeMethods.ABM_QUERYPOS, ref proposed);
 
-            int width = (int)Math.Round(WidthInDips * dpiScale);
+            int width = (int)Math.Round(Width * dpiScale);
             proposed.rc.Left = proposed.rc.Right - width;
             NativeMethods.SHAppBarMessage(NativeMethods.ABM_SETPOS, ref proposed);
 
