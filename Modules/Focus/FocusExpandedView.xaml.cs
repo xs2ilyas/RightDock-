@@ -73,6 +73,8 @@ namespace RightDock.Modules.Focus
                     : _module.IsPaused ? "Resume"
                     : isBreak ? "Start break" : "Start focus";
 
+                ShowScreenBreaks();
+
                 int sessions = _module.Stats.TodaySessions;
                 int[] week = _module.Stats.DailySecondsOldestFirst;
                 SetHeadline(_module.Stats.TodaySeconds <= 0
@@ -110,6 +112,46 @@ namespace RightDock.Modules.Focus
             {
                 _syncing = false;
             }
+        }
+
+        private void ShowScreenBreaks()
+        {
+            ScreenBreaks breaks = _module.Breaks;
+            ScreenBreakToggle.IsChecked = breaks.Enabled;
+            ScreenBreakText.Text = breaks.Status;
+            ScreenBreakHint.Text = "A reminder to rest your eyes and stretch. It is left out during a focus break.";
+            foreach (ToggleButton chip in new[] { Minutes15, Minutes30, Minutes45, Minutes60 })
+            {
+                chip.IsChecked = (string)chip.Tag == breaks.Minutes.ToString();
+            }
+
+            if (!BreakMinutesInput.IsKeyboardFocused) BreakMinutesInput.Text = breaks.Minutes.ToString();
+        }
+
+        private void ScreenBreak_Click(object sender, RoutedEventArgs e)
+        {
+            _module.Breaks.SetEnabled(ScreenBreakToggle.IsChecked == true);
+        }
+
+        private void BreakMinutes_Click(object sender, RoutedEventArgs e)
+        {
+            _module.Breaks.SetMinutes(int.Parse((string)((ToggleButton)sender).Tag));
+        }
+
+        private void ApplyBreakMinutes_Click(object sender, RoutedEventArgs e)
+        {
+            if (int.TryParse(BreakMinutesInput.Text.Trim(), out int minutes) && minutes >= 1 && minutes <= 240)
+            {
+                _module.Breaks.SetMinutes(minutes);
+                return;
+            }
+
+            ScreenBreakHint.Text = "Enter a whole number between 1 and 240 minutes.";
+        }
+
+        private void RemindNow_Click(object sender, RoutedEventArgs e)
+        {
+            _module.Breaks.RemindNow();
         }
 
         private void BuildTasks()

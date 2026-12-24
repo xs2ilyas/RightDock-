@@ -1,13 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Windows;
 using RightDock.Data;
+using RightDock.Modules.SmartClipboard;
 
 namespace RightDock.Modules.Prompts
 {
     internal sealed class PromptsModule : ProductivityModule
     {
+        private ModuleContext _context;
         private PromptStore _store;
 
         internal event Action Changed;
@@ -16,7 +19,7 @@ namespace RightDock.Modules.Prompts
 
         public override string Name => "Prompts";
 
-        public override string Description => "Save reusable prompts and copy them to the clipboard in one click.";
+        public override string Description => "Keep prompts you reuse, with blanks to fill in, then copy or type them.";
 
         public override string IconKey => "lucide:sparkles";
 
@@ -24,6 +27,7 @@ namespace RightDock.Modules.Prompts
 
         public override void Initialize(ModuleContext context)
         {
+            _context = context;
             _store = new PromptStore(context.Database);
         }
 
@@ -40,6 +44,35 @@ namespace RightDock.Modules.Prompts
         internal List<PromptItem> Query()
         {
             return _store?.Query() ?? new List<PromptItem>();
+        }
+
+        /// <summary>Prompts that contain every word of the search; matches in the title come first.</summary>
+        internal static List<PromptItem> Search(IEnumerable<PromptItem> prompts, string search)
+        {
+            string[] words = (search ?? string.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            return prompts
+                .Where(prompt => words.All(word => Contains(prompt.Title, word) || Contains(prompt.Body, word)))
+                .OrderBy(prompt => words.Length == 0 || words.All(word => Contains(prompt.Title, word)) ? 0 : 1)
+                .ToList();
+        }
+
+        private static bool Contains(string text, string word)
+        {
+            return text != null && text.IndexOf(word, StringComparison.CurrentCultureIgnoreCase) >= 0;
+        }
+
+        /// <summary>Types the text into the last app used, with the typing settings of Smart Clipboard.</summary>
+        internal bool TryStartTyping(string text, out string error)
+        {
+            if (!(_context?.FindModule?.Invoke("smart-clipboard") is SmartClipboardModule clipboard))
+            {
+                error = "Typing is part of Smart Clipboard. Turn that on under Settings, Modules.";
+                return false;
+            }
+
+            if (!clipboard.TryStartTyping(text, out error)) return false;
+            _context.ClosePopup?.Invoke(Id);
+            return true;
         }
 
         internal PromptItem Get(string promptId)

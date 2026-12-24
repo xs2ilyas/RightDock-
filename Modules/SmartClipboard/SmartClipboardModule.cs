@@ -572,6 +572,7 @@ namespace RightDock.Modules.SmartClipboard
             // Without a history the clipboard itself is the only place to look.
             try
             {
+                if (ClipboardPrivacy.IsCurrentPrivate()) return null;
                 string text = Clipboard.ContainsText() ? Clipboard.GetText() : null;
                 return string.IsNullOrWhiteSpace(text) ? null : new ClipboardEntry { Content = text };
             }
@@ -579,6 +580,43 @@ namespace RightDock.Modules.SmartClipboard
             {
                 return null;
             }
+        }
+
+        /// <summary>Out of the way while a picture of the screen is taken.</summary>
+        internal void SetPillHidden(bool hidden)
+        {
+            if (_pill == null) return;
+            if (hidden) _pill.Hide();
+            else _pill.Show();
+        }
+
+        /// <summary>Text read from the screen: copied, kept in the history and shown in the pill.</summary>
+        internal void TakeScreenText(string text)
+        {
+            if (!TryCopy(text, out string error))
+            {
+                _context?.Notifications?.Show("Could not copy the text", error);
+                return;
+            }
+
+            if (_config.MonitoringEnabled)
+            {
+                _history?.Add(text, _config.HistoryLimit);
+                Changed?.Invoke();
+            }
+
+            if (IsTyping) return;
+            _pillTimer.Stop();
+            EnsurePill().OpenCard();
+        }
+
+        /// <summary>The pill shrank again; when it is switched off in Settings it was only borrowed.</summary>
+        internal void OnPillRested()
+        {
+            if (_context?.Settings?.ClipboardPillEnabled == true || IsTyping) return;
+            _pillTimer.Stop();
+            _pillTimer.Interval = TimeSpan.FromMilliseconds(260);
+            _pillTimer.Start();
         }
 
         private ClipboardPillWindow EnsurePill()
@@ -678,6 +716,13 @@ namespace RightDock.Modules.SmartClipboard
         {
             if (snippet?.Tags == null || snippet.Tags.Count == 0) return string.Empty;
             return string.Join(", ", snippet.Tags);
+        }
+
+        /// <summary>What it asks for, its category and its tags, as far as it has them.</summary>
+        internal static string SnippetMeta(SnippetItem snippet)
+        {
+            return string.Join(", ", new[] { TextBlanks.Describe(snippet?.Content), CategoryAndTags(snippet) }
+                .Where(part => part.Length > 0));
         }
 
         internal static string CategoryAndTags(SnippetItem snippet)

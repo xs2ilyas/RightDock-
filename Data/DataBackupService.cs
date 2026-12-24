@@ -59,7 +59,7 @@ namespace RightDock.Data
 
         private static readonly string StagingFolder = Path.Combine(PinStore.DataFolder, "restore-staging");
         private static readonly string MarkerPath = Path.Combine(PinStore.DataFolder, "restore.pending");
-        private static readonly string BackupsFolder = Path.Combine(PinStore.DataFolder, "backups");
+        internal static readonly string BackupsFolder = Path.Combine(PinStore.DataFolder, "backups");
 
         private readonly Database _database;
 
@@ -150,6 +150,22 @@ namespace RightDock.Data
             {
                 TryDeleteFolder(temp);
             }
+        }
+
+        /// <summary>Makes today's automatic backup unless it is already there.</summary>
+        internal AutoBackupResult RunAutomatic(string chosenFolder)
+        {
+            string folder = string.IsNullOrWhiteSpace(chosenFolder) ? BackupsFolder : chosenFolder;
+            AutoBackupResult result = AutoBackup.Run(folder, BackupsFolder, DateTime.Now, path => CreateBackup(path));
+
+            if (result.Error != null) Log.Error("The automatic backup failed: " + result.Error);
+            else if (result.Created)
+            {
+                Log.Info("Automatic backup created"
+                    + (result.UsedFallback ? " in the default folder; the chosen one could not be used." : "."));
+            }
+
+            return result;
         }
 
         internal BackupInfo InspectBackup(string backupZip)
@@ -370,6 +386,7 @@ namespace RightDock.Data
                 DataSource = databasePath,
                 Mode = SqliteOpenMode.ReadOnly,
                 Cache = SqliteCacheMode.Private,
+                Pooling = false,
             };
 
             using (var connection = new SqliteConnection(builder.ToString()))

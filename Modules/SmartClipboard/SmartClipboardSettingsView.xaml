@@ -247,6 +247,10 @@
                              AutomationProperties.Name="Apps to ignore"/>
                     <TextBlock Style="{StaticResource MdCaption}" Margin="1,6,0,0"
                                Text="One name per line, for example keepass or chrome. Text copied there is not remembered. Everything else stays on this computer."/>
+                    <TextBlock Style="{StaticResource MdBody}" Margin="0,14,0,0" TextWrapping="Wrap"
+                               Text="Passwords stay out by themselves"/>
+                    <TextBlock Style="{StaticResource MdCaption}" Margin="1,3,0,0"
+                               Text="Most password managers and browsers mark a copied password as private. RightDock never saves or shows those."/>
                 </StackPanel>
             </Border>
         </StackPanel>

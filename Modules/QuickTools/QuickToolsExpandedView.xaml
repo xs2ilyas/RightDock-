@@ -13,43 +13,27 @@
             <ColumnDefinition Width="7*"/>
         </Grid.ColumnDefinitions>
 
-        <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-
-            <TextBox x:Name="QuickNoteInput" Style="{StaticResource MdInput}" Height="104" Padding="10,9"
-                     Tag="Write a quick note. Ctrl+Enter saves it." FontSize="13"
-                     AutomationProperties.AutomationId="QuickNoteInput" AutomationProperties.Name="Quick note"
-                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
-                     VerticalScrollBarVisibility="Auto" KeyDown="QuickNote_KeyDown"/>
-
-            <Grid Grid.Row="1" Margin="0,8,0,0">
-                <TextBlock x:Name="QuickNoteStatus" Style="{StaticResource MdCaption}"
-                           Text="Saved to Notes under Quick." VerticalAlignment="Center" Margin="1,0,110,0"
-                           TextTrimming="CharacterEllipsis"/>
-                <Button x:Name="SaveQuickNoteButton" Style="{StaticResource MdPrimaryButton}" Content="Save note"
-                        AutomationProperties.AutomationId="QuickNoteSaveButton"
-                        HorizontalAlignment="Right" Click="SaveQuickNote_Click"/>
-            </Grid>
-
-            <Grid Grid.Row="2" Margin="1,18,0,8">
-                <TextBlock Style="{StaticResource MdSectionTitle}" Text="Recent notes" Margin="0"/>
-                <Button Style="{StaticResource MdGhostButton}" Content="Open notes" HorizontalAlignment="Right"
-                        AutomationProperties.AutomationId="QuickNoteOpenNotesButton" Click="OpenNotes_Click"/>
-            </Grid>
-
-            <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel>
-                    <StackPanel x:Name="NotePanel"/>
-                    <TextBlock x:Name="EmptyNotesText" Style="{StaticResource MdCaption}" Margin="1,2,0,0"
-                               FontSize="12" Text="No notes yet."/>
-                </StackPanel>
-            </ScrollViewer>
-        </Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+        <Border Style="{StaticResource MdCard}" Padding="20,18">
+            <StackPanel>
+                <TextBlock Style="{StaticResource MdTitle}" Text="Copy text from the screen"/>
+                <TextBlock Style="{StaticResource MdSubtitle}" TextWrapping="Wrap" Margin="0,3,0,11"
+                           Text="Drag a box over a picture, video or PDF. The text in it is copied, ready to paste or type."/>
+                <Button Style="{StaticResource MdPrimaryButton}" Content="Select an area" Padding="16,8" HorizontalAlignment="Left"
+                        Click="ScreenText_Click" AutomationProperties.AutomationId="ScreenTextButton"/>
+            </StackPanel>
+        </Border>
+                <Grid Margin="1,18,0,8">
+                    <TextBlock Style="{StaticResource MdSectionTitle}" Text="Recent breathing sessions" Margin="0"/>
+                    <TextBlock x:Name="SessionSummaryText" Style="{StaticResource MdCaption}"
+                               HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                </Grid>
+                <StackPanel x:Name="SessionPanel"/>
+                <TextBlock x:Name="EmptySessionsText" Style="{StaticResource MdCaption}" Margin="1,2,0,0"
+                           FontSize="12" Text="No breathing sessions yet."/>
+            </StackPanel>
+        </ScrollViewer>
 
         <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
@@ -97,58 +81,6 @@
                     </Grid>
                 </Border>
 
-                <Border Style="{StaticResource MdCard}" Margin="0,12,0,0" Padding="20,16">
-                    <StackPanel>
-                        <Grid>
-                            <StackPanel Margin="0,0,60,0">
-                                <TextBlock Style="{StaticResource MdBody}" FontSize="14" Text="Screen breaks"/>
-                                <TextBlock x:Name="NextBreakText" Style="{StaticResource MdSubtitle}" Text="Off"
-                                           AutomationProperties.AutomationId="ScreenBreakNextText"/>
-                                <TextBlock x:Name="ScreenBreakHint" Style="{StaticResource MdCaption}" Margin="0,2,0,0"
-                                           Text="Look 20 feet away for 20 seconds, then stand up and stretch."/>
-                            </StackPanel>
-                            <ToggleButton x:Name="ScreenBreakToggle" Style="{StaticResource MdToggleSwitch}"
-                                          HorizontalAlignment="Right" VerticalAlignment="Top"
-                                          AutomationProperties.Name="Screen break reminders"
-                                          AutomationProperties.AutomationId="ScreenBreakToggle"
-                                          Checked="ScreenBreak_Changed" Unchecked="ScreenBreak_Changed"/>
-                        </Grid>
-
-                        <WrapPanel Margin="0,12,0,0">
-                            <ToggleButton x:Name="Minutes15" Style="{StaticResource MdChip}" Content="15 min" Tag="15"
-                                  AutomationProperties.AutomationId="ScreenBreak15" Click="Minutes_Click"/>
-                            <ToggleButton x:Name="Minutes30" Style="{StaticResource MdChip}" Content="30 min" Tag="30"
-                                  AutomationProperties.AutomationId="ScreenBreak30" Click="Minutes_Click"/>
-                            <ToggleButton x:Name="Minutes45" Style="{StaticResource MdChip}" Content="45 min" Tag="45"
-                                  AutomationProperties.AutomationId="ScreenBreak45" Click="Minutes_Click"/>
-                            <ToggleButton x:Name="Minutes60" Style="{StaticResource MdChip}" Content="60 min" Tag="60"
-                                  AutomationProperties.AutomationId="ScreenBreak60" Click="Minutes_Click"/>
-                            <TextBox x:Name="CustomMinutesInput" Style="{StaticResource MdInput}" Width="58"
-                                     Padding="7,4" Margin="4,0,0,6" ToolTip="Your own interval, 1 to 240 minutes"
-                                     AutomationProperties.AutomationId="ScreenBreakMinutesInput"/>
-                            <Button Style="{StaticResource MdGhostButton}" Content="Apply" Margin="8,0,0,6"
-                                    VerticalAlignment="Center"
-                                    AutomationProperties.AutomationId="ScreenBreakApplyButton" Click="ApplyMinutes_Click"/>
-                        </WrapPanel>
-
-                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                            <Button Style="{StaticResource MdSoftButton}" Content="Remind me now" Padding="12,6"
-                                    AutomationProperties.AutomationId="ScreenBreakRemindButton" Click="RemindNow_Click"/>
-                            <Button Style="{StaticResource MdGhostButton}" Content="Reset timer" Margin="12,0,0,0"
-                                    VerticalAlignment="Center"
-                                    AutomationProperties.AutomationId="ScreenBreakResetButton" Click="ResetTimer_Click"/>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                <Grid Margin="1,18,0,8">
-                    <TextBlock Style="{StaticResource MdSectionTitle}" Text="Recent breathing sessions" Margin="0"/>
-                    <TextBlock x:Name="SessionSummaryText" Style="{StaticResource MdCaption}"
-                               HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                </Grid>
-                <StackPanel x:Name="SessionPanel"/>
-                <TextBlock x:Name="EmptySessionsText" Style="{StaticResource MdCaption}" Margin="1,2,0,0"
-                           FontSize="12" Text="No breathing sessions yet."/>
             </StackPanel>
         </ScrollViewer>
     </Grid>

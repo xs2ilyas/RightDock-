@@ -27,6 +27,8 @@ namespace RightDock.Modules
         internal const string GlyphDuplicate = "\uE8C8";
         internal const string GlyphMore = "\uE70D";
         internal const string GlyphLess = "\uE70E";
+        internal const string GlyphPlay = "\uE768";
+        internal const string GlyphPause = "\uE769";
 
         /// <summary>Paints text in the colour of the panel it sits in.</summary>
         internal static void UseAccent(TextBlock text)
@@ -126,7 +128,12 @@ namespace RightDock.Modules
                 Tag = selected ? "selected" : null,
             };
             AutomationProperties.SetName(button, name);
-            button.Click += (_, __) => onClick?.Invoke();
+
+            // Clicks on buttons inside the card bubble up to it; those must not open it as well.
+            button.Click += (_, e) =>
+            {
+                if (ReferenceEquals(e.OriginalSource, button)) onClick?.Invoke();
+            };
             return button;
         }
 

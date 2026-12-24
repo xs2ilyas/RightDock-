@@ -70,7 +70,7 @@ namespace RightDock
             var window = new MainWindow(_services);
             MainWindow = window;
             window.Show();
-            _tray = new TrayIcon(window);
+            _tray = new TrayIcon(window, _services);
         }
 
         private static Mutex AcquireInstanceMutex(bool waitForPrevious)

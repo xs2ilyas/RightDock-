@@ -2,13 +2,24 @@ using System;
 using System.Collections.Generic;
 using System.Windows;
 using RightDock.Data;
+using RightDock.Modules.Focus;
 
 namespace RightDock.Modules.Tasks
 {
+    internal enum TaskFocusState
+    {
+        /// <summary>No timer button: the task is done or the Focus module is off.</summary>
+        Unavailable,
+        Ready,
+        Running,
+        Paused,
+    }
+
     internal sealed class TasksModule : ProductivityModule
     {
         private ModuleContext _context;
         private TaskStore _store;
+        private FocusModule _focus;
 
         internal event Action Changed;
 
@@ -105,6 +116,37 @@ namespace RightDock.Modules.Tasks
 
             _store.Add(new TaskItem { Title = title.Trim(), Priority = 2, Recurrence = "none" });
             Changed?.Invoke();
+        }
+
+        // ---- Focus -------------------------------------------------------------------------
+
+        /// <summary>The timer, or null while the Focus module is switched off.</summary>
+        private FocusModule Focus
+        {
+            get
+            {
+                var focus = _context?.FindModule?.Invoke("focus") as FocusModule;
+                if (focus != null && !ReferenceEquals(focus, _focus))
+                {
+                    _focus = focus;
+                    focus.RunStateChanged += () => Changed?.Invoke();
+                }
+
+                return focus;
+            }
+        }
+
+        internal TaskFocusState FocusStateOf(TaskItem task)
+        {
+            FocusModule focus = task == null || task.IsCompleted ? null : Focus;
+            if (focus == null) return TaskFocusState.Unavailable;
+            if (!focus.IsFocusingOn(task.Id)) return TaskFocusState.Ready;
+            return focus.IsRunning ? TaskFocusState.Running : TaskFocusState.Paused;
+        }
+
+        internal void ToggleFocus(TaskItem task)
+        {
+            if (task != null) Focus?.ToggleForTask(task.Id, task.Title);
         }
 
         internal void ToggleCompleted(string taskId, bool completed)

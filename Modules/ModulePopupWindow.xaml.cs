@@ -72,7 +72,7 @@ namespace RightDock.Modules
             }
 
             UpdateHeadline();
-            FitTo(ScreenFit.Primary());
+            FitTo(DockPlace.Area());
 
             Deactivated += OnDeactivated;
             PreviewKeyDown += OnPreviewKeyDown;
@@ -157,23 +157,24 @@ namespace RightDock.Modules
         {
             _place = () =>
             {
-                ScreenFit.Area area = anchor.IsVisible ? ScreenFit.For(GetWindow(anchor)) : ScreenFit.Primary();
+                ScreenFit.Area area = anchor.IsVisible ? ScreenFit.For(GetWindow(anchor)) : DockPlace.Area();
                 FitTo(area);
                 UpdateLayout();
 
-                double left = area.Width - ActualWidth - DockGap;
+                double left = DockPlace.OnLeft ? DockGap : area.Width - ActualWidth - DockGap;
                 double top = 8;
                 if (PresentationSource.FromVisual(anchor) != null)
                 {
-                    Point point = anchor.PointToScreen(new Point(0, 0));
-                    left = (point.X - area.Work.Left) / area.Scale - ActualWidth - DockGap;
+                    Point point = anchor.PointToScreen(new Point(DockPlace.OnLeft ? anchor.ActualWidth : 0, 0));
+                    double edge = (point.X - area.Work.Left) / area.Scale;
+                    left = DockPlace.OnLeft ? edge + DockGap : edge - ActualWidth - DockGap;
                     top = (point.Y - area.Work.Top) / area.Scale - 14;
                 }
 
                 ScreenFit.MoveTo(this, area, left, top);
             };
             _place();
-            PlayOpening(12);
+            PlayOpening(DockPlace.OnLeft ? -12 : 12);
         }
 
         internal void PlaceNearCursor()
@@ -203,16 +204,16 @@ namespace RightDock.Modules
         {
             _place = () =>
             {
-                ScreenFit.Area area = IsLoaded && _expanded ? ScreenFit.For(this) : ScreenFit.Primary();
+                ScreenFit.Area area = IsLoaded && _expanded ? ScreenFit.For(this) : DockPlace.Area();
                 FitTo(area);
                 UpdateLayout();
                 ScreenFit.Center(this, area);
             };
 
-            ScreenFit.Area primary = ScreenFit.Primary();
-            FitTo(primary);
+            ScreenFit.Area start = DockPlace.Area();
+            FitTo(start);
             UpdateLayout();
-            ScreenFit.Center(this, primary);
+            ScreenFit.Center(this, start);
             PlayOpening(0);
         }
 
@@ -292,7 +293,9 @@ namespace RightDock.Modules
             if (e.Key == Key.Escape)
             {
                 e.Handled = true;
-                Close();
+                FillInCard filling = FillInCard.WithKeyboard();
+                if (filling != null) filling.Cancel();
+                else Close();
             }
         }
 

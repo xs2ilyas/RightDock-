@@ -101,6 +101,7 @@ namespace RightDock.Services
         private void TryCapture()
         {
             if (DateTime.UtcNow < _suppressUntilUtc) return;
+            if (ClipboardPrivacy.IsCurrentPrivate()) return;
 
             string text = ReadText();
             if (string.IsNullOrWhiteSpace(text)) return;

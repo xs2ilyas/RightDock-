@@ -58,7 +58,6 @@ namespace RightDock.Modules.QuickTools
                 SetHeadline(_module.PanelHeadline, _module.PanelDetail);
                 BuildPatterns();
                 UpdateBreathUi();
-                UpdateScreenBreakUi();
                 UpdateCycleChips();
             }
             finally
@@ -140,41 +139,9 @@ namespace RightDock.Modules.QuickTools
             Cycles8.IsEnabled = idle;
         }
 
-        private void UpdateScreenBreakUi()
+        private void ScreenText_Click(object sender, RoutedEventArgs e)
         {
-            ScreenBreakToggle.IsChecked = _module.ScreenBreakEnabled;
-            NextBreakText.Text = _module.NextBreakText;
-
-            int minutes = _module.ScreenBreakMinutes;
-            Minutes15.IsChecked = minutes == 15;
-            Minutes30.IsChecked = minutes == 30;
-            Minutes45.IsChecked = minutes == 45;
-            Minutes60.IsChecked = minutes == 60;
-        }
-
-        private void Capture_Click(object sender, RoutedEventArgs e)
-        {
-            SubmitCapture();
-        }
-
-        private void Capture_KeyDown(object sender, KeyEventArgs e)
-        {
-            if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
-            {
-                e.Handled = true;
-                SubmitCapture();
-            }
-        }
-
-        private void SubmitCapture()
-        {
-            string body = CaptureInput.Text;
-            if (string.IsNullOrWhiteSpace(body)) return;
-
-            if (_module.CaptureNote(body) == null) return;
-
-            CaptureInput.Text = string.Empty;
-            CaptureInput.Focus();
+            _module.CopyScreenText();
         }
 
         private void Start_Click(object sender, RoutedEventArgs e)
@@ -206,29 +173,6 @@ namespace RightDock.Modules.QuickTools
             }
 
             UpdateCycleChips();
-        }
-
-        private void ScreenBreak_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_syncing) return;
-            _module.SetScreenBreakEnabled(ScreenBreakToggle.IsChecked == true);
-        }
-
-        private void Minutes_Click(object sender, RoutedEventArgs e)
-        {
-            if (_syncing) return;
-
-            if (sender is FrameworkElement element && element.Tag is string tag
-                && int.TryParse(tag, out int minutes))
-            {
-                _module.SetScreenBreakMinutes(minutes);
-            }
-        }
-
-        private void RemindNow_Click(object sender, RoutedEventArgs e)
-        {
-            if (_syncing) return;
-            _module.FireBreakNow();
         }
     }
 }

@@ -13,7 +13,7 @@ namespace RightDock
         private readonly ToolStripMenuItem _minimizeItem;
         private readonly MainWindow _window;
 
-        internal TrayIcon(MainWindow window)
+        internal TrayIcon(MainWindow window, DockServices services)
         {
             _window = window;
 
@@ -39,6 +39,15 @@ namespace RightDock
             var exitItem = new ToolStripMenuItem("Exit Right Dock");
             exitItem.Click += (_, __) => System.Windows.Application.Current.Shutdown();
 
+            var addItem = new ToolStripMenuItem("Quick add");
+            addItem.Click += (_, __) => services?.ToggleQuickAdd();
+
+            var textItem = new ToolStripMenuItem("Copy text from the screen");
+            textItem.Click += (_, __) => services?.ScreenText.Start();
+
+            _menu.Items.Add(addItem);
+            _menu.Items.Add(textItem);
+            _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add(_openItem);
             _menu.Items.Add(_minimizeItem);
             _menu.Items.Add(new ToolStripSeparator());

@@ -67,6 +67,7 @@ namespace RightDock.Modules
                     }
                 }
             };
+            _context.FindModule = FindActive;
             _context.LoadModuleConfig = moduleId =>
             {
                 ModuleEntry entry = Find(moduleId);
@@ -106,6 +107,8 @@ namespace RightDock.Modules
         internal event Action PanelsChanged;
 
         internal IReadOnlyList<ModuleEntry> Entries => _entries;
+
+        internal ModuleContext Context => _context;
 
         internal void Register(IProductivityModule module)
         {
@@ -169,6 +172,15 @@ namespace RightDock.Modules
                 string.Equals(entry.Module.Id, moduleId, StringComparison.OrdinalIgnoreCase));
         }
 
+        /// <summary>A module that is switched on and started, or null.</summary>
+        internal IProductivityModule FindActive(string moduleId)
+        {
+            ModuleEntry entry = Find(moduleId);
+            if (_disposed || entry == null || !entry.State.IsEnabled) return null;
+            EnsureInitialized(entry);
+            return entry.Active ? entry.Module : null;
+        }
+
         internal bool IsPanelOpen(ModuleEntry entry)
         {
             if (entry == null) return false;
@@ -205,6 +217,28 @@ namespace RightDock.Modules
 
             entry.State.IsVisible = visible;
             _store.Save(entry.State);
+            DockItemsChanged?.Invoke();
+        }
+
+        /// <summary>Moves a module to another place among the ones shown in the dock.</summary>
+        internal void MoveInDock(string moduleId, int index)
+        {
+            List<ModuleEntry> shown = GetDockEntries();
+            int from = shown.FindIndex(entry => string.Equals(entry.Module.Id, moduleId, StringComparison.OrdinalIgnoreCase));
+            if (from < 0 || index < 0 || index >= shown.Count || index == from) return;
+            DragReorder.Move(shown, from, index);
+
+            // Hidden and switched-off modules keep their places in between.
+            List<ModuleEntry> all = OrderedEntries();
+            int next = 0;
+            for (int i = 0; i < all.Count; i++)
+            {
+                ModuleEntry entry = all[i].State.IsEnabled && all[i].State.IsVisible ? shown[next++] : all[i];
+                if (entry.State.SortOrder == i) continue;
+                entry.State.SortOrder = i;
+                _store.Save(entry.State);
+            }
+
             DockItemsChanged?.Invoke();
         }
 

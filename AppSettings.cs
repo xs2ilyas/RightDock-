@@ -33,6 +33,12 @@ namespace RightDock
 
         public int DockWidth { get; set; } = DefaultDockWidth;
 
+        /// <summary>"right" or "left".</summary>
+        public string DockSide { get; set; } = DockPlace.Right;
+
+        /// <summary>The monitor the dock is on, by its Windows device name; empty means the main one.</summary>
+        public string DockMonitor { get; set; }
+
         /// <summary>Dock background "#RRGGBB"; empty means the built-in navy gradient.</summary>
         public string DockColor { get; set; }
         public bool NotificationsEnabled { get; set; } = true;
@@ -74,6 +80,14 @@ namespace RightDock
 
         /// <summary>Small pill at the bottom of the screen with the last copied text.</summary>
         public bool ClipboardPillEnabled { get; set; }
+
+        /// <summary>One backup a day, newest seven kept. An empty folder means RightDock's own.</summary>
+        public bool AutoBackupEnabled { get; set; } = true;
+        public string AutoBackupFolder { get; set; }
+
+        /// <summary>Shortcuts that work in every app; "off" turns one off (see ShortcutService).</summary>
+        public string QuickAddShortcut { get; set; } = "Ctrl+Alt+A";
+        public string ScreenTextShortcut { get; set; } = "Ctrl+Alt+T";
 
         internal static bool IsHexColor(string value)
         {
@@ -133,6 +147,8 @@ namespace RightDock
                 }
                 settings.IconSize = AppSettings.NormalizeIconSize(settings.IconSize);
                 settings.DockWidth = AppSettings.NormalizeDockWidth(settings.DockWidth);
+                if (settings.DockSide != DockPlace.Left) settings.DockSide = DockPlace.Right;
+                if (string.IsNullOrWhiteSpace(settings.DockMonitor)) settings.DockMonitor = null;
                 if (!AppSettings.IsHexColor(settings.DockColor)) settings.DockColor = null;
                 if (!Ringtones.IsValid(settings.FocusSound)) settings.FocusSound = Ringtones.DefaultFocus;
                 if (Array.IndexOf(AppSettings.FocusMinuteOptions, settings.FocusMinutes) < 0) settings.FocusMinutes = 25;
@@ -140,6 +156,10 @@ namespace RightDock
                 if (!BellSynth.IsKnown(settings.ReminderSound)) settings.ReminderSound = BellSynth.DefaultReminder;
                 if (settings.FocusClockFont != AppSettings.ClockFontDigital) settings.FocusClockFont = AppSettings.ClockFontModern;
                 if (!AppSettings.IsHexColor(settings.FocusClockColor)) settings.FocusClockColor = AppSettings.DefaultClockColor;
+                settings.QuickAddShortcut = ShortcutService.Find(ShortcutService.QuickAddOptions, settings.QuickAddShortcut).Key;
+                settings.ScreenTextShortcut = ShortcutService.Find(ShortcutService.ScreenTextOptions, settings.ScreenTextShortcut).Key;
+                if (string.IsNullOrWhiteSpace(settings.AutoBackupFolder)
+                    || !Path.IsPathFullyQualified(settings.AutoBackupFolder)) settings.AutoBackupFolder = null;
                 return settings;
             }
             catch

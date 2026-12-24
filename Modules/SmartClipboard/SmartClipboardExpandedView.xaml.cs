@@ -28,6 +28,7 @@ namespace RightDock.Modules.SmartClipboard
         private string _activeTab = "history";
         private string _pendingDeleteId;
         private string _pendingSnippetDeleteId;
+        private FillInCard _filling;
         private bool _clearArmed;
         private bool _editorDeleteArmed;
         private bool _categoryDeleteArmed;
@@ -272,7 +273,7 @@ namespace RightDock.Modules.SmartClipboard
 
             for (int index = 0; index < items.Count; index++)
             {
-                SnippetPanel.Children.Add(BuildSnippetRow(items[index]));
+                SnippetPanel.Children.Add(_filling?.ItemId == items[index].Id ? _filling : BuildSnippetRow(items[index]));
             }
         }
 
@@ -281,7 +282,7 @@ namespace RightDock.Modules.SmartClipboard
             bool armed = string.Equals(_pendingSnippetDeleteId, snippet.Id, StringComparison.Ordinal);
             string item = "snippet " + snippet.Title;
 
-            string meta = SmartClipboardModule.CategoryAndTags(snippet);
+            string meta = SmartClipboardModule.SnippetMeta(snippet);
             if (_module.Config.ShowTimestamps)
             {
                 string time = ModuleUtil.FormatHistoryTime(snippet.UpdatedUtc);
@@ -630,11 +631,7 @@ namespace RightDock.Modules.SmartClipboard
         private void CopySnippet(SnippetItem snippet)
         {
             _pendingSnippetDeleteId = null;
-
-            string error;
-            bool copied = _module.CopyText(snippet.Content, out error);
-            ShowStatus(copied ? "Copied \"" + snippet.Title + "\"." : error, !copied);
-            RefreshSnippetList();
+            UseSnippet(snippet, false);
         }
 
         private void TypeHistory(ClipboardEntry entry)
@@ -648,11 +645,37 @@ namespace RightDock.Modules.SmartClipboard
 
         private void TypeSnippet(SnippetItem snippet)
         {
-            string error;
-            if (!_module.TryStartTyping(snippet.Content, out error))
+            UseSnippet(snippet, true);
+        }
+
+        /// <summary>Copies or types a snippet; one with blanks turns into a small form first.</summary>
+        private void UseSnippet(SnippetItem snippet, bool type)
+        {
+            _filling = null;
+            if (TextBlanks.ToAsk(snippet.Content).Count > 0)
             {
-                ShowStatus(error, true);
+                _filling = new FillInCard(this, snippet.Id, snippet.Title, snippet.Content, type,
+                    (text, typeIt) => SendSnippet(snippet, text, typeIt),
+                    () =>
+                    {
+                        _filling = null;
+                        RefreshSnippetList();
+                    });
+                RefreshSnippetList();
+                return;
             }
+
+            SendSnippet(snippet, TextBlanks.Fill(snippet.Content, null, DateTime.Now), type);
+        }
+
+        private void SendSnippet(SnippetItem snippet, string text, bool type)
+        {
+            string error;
+            bool done = type ? _module.TryStartTyping(text, out error) : _module.CopyText(text, out error);
+            if (done) _filling = null;
+            if (!done) ShowStatus(error, true);
+            else if (!type) ShowStatus("Copied \"" + snippet.Title + "\".");
+            RefreshSnippetList();
         }
 
         private void SaveAsSnippet(ClipboardEntry entry)

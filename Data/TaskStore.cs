@@ -33,6 +33,9 @@ namespace RightDock.Data
 
         internal DateTime CreatedUtc { get; set; }
 
+        /// <summary>Time spent on this task in finished focus sessions.</summary>
+        internal int FocusSeconds { get; set; }
+
         internal bool IsOverdue => !IsCompleted && DueUtc.HasValue && DueUtc.Value < DateTime.UtcNow;
     }
 
@@ -50,7 +53,9 @@ namespace RightDock.Data
         private const string BaseSelect = @"
 SELECT t.TaskId, t.Title, t.Description, t.Priority, t.DueUtc, t.CategoryId,
        c.Name AS CategoryName, t.ProjectId, p.Name AS ProjectName,
-       t.IsCompleted, t.CompletedUtc, t.RecurrenceRule, t.CreatedUtc
+       t.IsCompleted, t.CompletedUtc, t.RecurrenceRule, t.CreatedUtc,
+       (SELECT COALESCE(SUM(f.ActualSeconds), 0) FROM FocusSessions f
+        WHERE f.TaskId = t.TaskId AND f.EndedUtc IS NOT NULL) AS FocusSeconds
 FROM Tasks t
 LEFT JOIN TaskCategories c ON c.CategoryId = t.CategoryId
 LEFT JOIN Projects p ON p.ProjectId = t.ProjectId
@@ -434,6 +439,7 @@ WHERE t.ArchivedUtc IS NULL";
                 CompletedUtc = ModuleUtil.FromIso(row["CompletedUtc"]),
                 Recurrence = row["RecurrenceRule"] as string ?? "none",
                 CreatedUtc = ModuleUtil.FromIso(row["CreatedUtc"]) ?? DateTime.UtcNow,
+                FocusSeconds = Convert.ToInt32(row["FocusSeconds"], CultureInfo.InvariantCulture),
             };
         }
     }

@@ -81,11 +81,12 @@ namespace RightDock.Modules.Tasks
                 foreach (TaskItem task in tasks)
                 {
                     bool selected = string.Equals(task.Id, _editingId, StringComparison.Ordinal);
-                    TaskPanel.Children.Add(TaskUi.Row(this, task, selected,
+                    TaskPanel.Children.Add(TaskUi.Row(this, task, selected, _module.FocusStateOf(task),
                         done =>
                         {
                             if (!_syncing) _module.ToggleCompleted(task.Id, done);
                         },
+                        () => _module.ToggleFocus(task),
                         () =>
                         {
                             LoadEditor(task.Id);

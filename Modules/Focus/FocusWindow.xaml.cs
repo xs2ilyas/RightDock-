@@ -51,6 +51,9 @@ namespace RightDock.Modules.Focus
         private double? _anchorRight;
         private double? _anchorTop;
 
+        // Beside a dock on the left the window keeps its left side in place, until it is moved.
+        private double? _anchorLeft;
+
         internal FocusWindow(FocusModule module)
         {
             InitializeComponent();
@@ -142,7 +145,7 @@ namespace RightDock.Modules.Focus
             if (!IsVisible)
             {
                 ResolveAnchor(anchor);
-                FitTo(ScreenFit.Primary());
+                FitTo(DockPlace.Area());
                 Show();
             }
 
@@ -178,8 +181,9 @@ namespace RightDock.Modules.Focus
             {
                 try
                 {
-                    Point point = anchor.PointToScreen(new Point(0, 0));
+                    Point point = anchor.PointToScreen(new Point(DockPlace.OnLeft ? anchor.ActualWidth : 0, 0));
                     DpiScale dpi = VisualTreeHelper.GetDpi(anchor);
+                    if (DockPlace.OnLeft) _anchorLeft = point.X / dpi.DpiScaleX + 4;
                     _anchorRight = point.X / dpi.DpiScaleX - 4;
                     _anchorTop = point.Y / dpi.DpiScaleY - 24;
                     return;
@@ -190,7 +194,8 @@ namespace RightDock.Modules.Focus
                 }
             }
 
-            ScreenFit.Area area = ScreenFit.Primary();
+            ScreenFit.Area area = DockPlace.Area();
+            if (DockPlace.OnLeft) _anchorLeft = area.Work.Left / area.Scale + 4;
             _anchorRight = area.Work.Right / area.Scale - 4;
             _anchorTop = area.Work.Top / area.Scale + 72;
         }
@@ -203,6 +208,7 @@ namespace RightDock.Modules.Focus
             double height = ActualHeight;
             if (width <= 0 || height <= 0) return;
             double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            if (_anchorLeft.HasValue) _anchorRight = _anchorLeft + width;
 
             // Measured on the monitor the window is on, so an anchor saved on a bigger or
             // unplugged screen still lands somewhere visible.
@@ -246,6 +252,7 @@ namespace RightDock.Modules.Focus
                 return;
             }
 
+            _anchorLeft = null;
             _anchorRight = Left + ActualWidth;
             _anchorTop = Top;
 

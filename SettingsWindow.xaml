@@ -272,6 +272,39 @@
                               HorizontalScrollBarVisibility="Disabled"
                               Padding="0,0,6,0">
                 <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Dock position"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RowLabel}" Text="Side of the screen" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <ToggleButton x:Name="SideLeftChip" Style="{StaticResource MdChip}" Content="Left" Margin="0,0,6,0"
+                                          Padding="16,6" Click="Side_Click" AutomationProperties.Name="Dock on the left"
+                                          AutomationProperties.AutomationId="DockSideLeft"/>
+                            <ToggleButton x:Name="SideRightChip" Style="{StaticResource MdChip}" Content="Right" Margin="0"
+                                          Padding="16,6" Click="Side_Click" AutomationProperties.Name="Dock on the right"
+                                          AutomationProperties.AutomationId="DockSideRight"/>
+                        </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource RowLabel}" Text="Screen"/>
+                            <TextBlock x:Name="ScreenHint" Style="{StaticResource RowDescription}"/>
+                        </StackPanel>
+                        <ComboBox x:Name="ScreenCombo" Grid.Column="1" Style="{StaticResource SoundCombo}" Width="236"
+                                  VerticalAlignment="Center" AutomationProperties.Name="Screen for the dock"
+                                  AutomationProperties.AutomationId="DockScreenCombo"/>
+                    </Grid>
+                    <TextBlock Style="{StaticResource RowDescription}" Margin="0,12,12,0"
+                               Text="Drag the icons in the dock up or down to change their order."/>
+
+                    <Border Style="{StaticResource Divider}"/>
                     <TextBlock Style="{StaticResource SectionTitle}" Text="Behavior"/>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -287,8 +320,42 @@
                                       VerticalAlignment="Center"/>
                     </Grid>
                     <Border Style="{StaticResource Divider}"/>
-                    <TextBlock Foreground="{StaticResource Rd.TextMuted}" FontSize="11" TextWrapping="Wrap" LineHeight="17"
-                               Text="While hidden, the dock gives its space back, so maximized windows use the full width. Move the mouse to the right screen edge to bring it back."/>
+                    <TextBlock x:Name="HiddenHint" Foreground="{StaticResource Rd.TextMuted}" FontSize="11" TextWrapping="Wrap" LineHeight="17"/>
+
+                    <Border Style="{StaticResource Divider}"/>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Shortcuts"/>
+                    <TextBlock Style="{StaticResource RowDescription}" Margin="2,0,0,10" Text="These work in every app."/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource RowLabel}" Text="Quick add"/>
+                            <TextBlock Style="{StaticResource RowDescription}"
+                                       Text="Write a reminder, task or note in one line, such as: call Ali tomorrow 5pm."/>
+                            <TextBlock x:Name="QuickAddTaken" Style="{StaticResource RowDescription}" Foreground="{StaticResource Rd.Danger}"
+                                       Text="Another app already uses this one. Choose a different shortcut." Visibility="Collapsed"/>
+                        </StackPanel>
+                        <ComboBox x:Name="QuickAddCombo" Grid.Column="1" Style="{StaticResource SoundCombo}" VerticalAlignment="Center"
+                                  AutomationProperties.Name="Shortcut for quick add" AutomationProperties.AutomationId="QuickAddShortcutCombo"/>
+                    </Grid>
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource RowLabel}" Text="Copy text from the screen"/>
+                            <TextBlock Style="{StaticResource RowDescription}"
+                                       Text="Drag a box over a picture, video or PDF and its text is copied."/>
+                            <TextBlock x:Name="ScreenTextTaken" Style="{StaticResource RowDescription}" Foreground="{StaticResource Rd.Danger}"
+                                       Text="Another app already uses this one. Choose a different shortcut." Visibility="Collapsed"/>
+                        </StackPanel>
+                        <ComboBox x:Name="ScreenTextCombo" Grid.Column="1" Style="{StaticResource SoundCombo}" VerticalAlignment="Center"
+                                  AutomationProperties.Name="Shortcut for copying text from the screen"
+                                  AutomationProperties.AutomationId="ScreenTextShortcutCombo"/>
+                    </Grid>
 
                     <Border Style="{StaticResource Divider}"/>
                     <TextBlock Style="{StaticResource SectionTitle}" Text="Clipboard pill"/>
@@ -541,7 +608,39 @@
                                    TextWrapping="Wrap" Visibility="Collapsed"/>
                         <Border Style="{StaticResource Divider}"/>
                         <TextBlock Style="{StaticResource SectionTitle}" Text="Backup"/>
-                        <TextBlock Style="{StaticResource RowDescription}" Margin="2,0,0,6"
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource RowLabel}" Text="Back up every day"/>
+                                <TextBlock Style="{StaticResource RowDescription}"
+                                           Text="The last 7 days are kept; older automatic backups are deleted."/>
+                            </StackPanel>
+                            <ToggleButton x:Name="AutoBackupToggle" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                                          VerticalAlignment="Center" AutomationProperties.Name="Back up every day"
+                                          AutomationProperties.AutomationId="AutoBackupToggle"/>
+                        </Grid>
+                        <StackPanel x:Name="AutoBackupPanel" Margin="2,10,0,0">
+                            <TextBlock x:Name="AutoBackupFolderText" Foreground="#C3CAD6" FontSize="11.5"
+                                       TextWrapping="Wrap" LineHeight="16"/>
+                            <TextBlock x:Name="AutoBackupLastText" Style="{StaticResource RowDescription}"
+                                       Margin="0,3,0,0"/>
+                            <WrapPanel Margin="0,6,0,0">
+                                <Button Style="{StaticResource LinkButton}" Content="Choose folder…" Margin="0,0,18,0"
+                                        Click="ChooseBackupFolder_Click"
+                                        AutomationProperties.AutomationId="ChooseBackupFolderButton"/>
+                                <Button x:Name="ResetBackupFolderButton" Style="{StaticResource LinkButton}"
+                                        Content="Use RightDock's own folder" Margin="0,0,18,0"
+                                        Click="ResetBackupFolder_Click"/>
+                                <Button Style="{StaticResource LinkButton}" Content="Open folder"
+                                        Click="OpenBackupFolder_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="AutoBackupHint" Style="{StaticResource RowDescription}" Margin="0,8,0,0"
+                                       Text="Choose a folder on another drive, or one that OneDrive or Google Drive copies, to be safe if this disk fails."/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource RowDescription}" Margin="2,16,0,6"
                                    Text="Create one archive with the database, pins, settings and custom icons."/>
                         <Button x:Name="CreateBackupButton" Style="{StaticResource LinkButton}"
                                 HorizontalAlignment="Left" Content="Create backup…"

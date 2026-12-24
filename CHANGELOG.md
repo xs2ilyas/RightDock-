@@ -7,11 +7,53 @@ semantic versioning.
 ## [Unreleased]
 
 ### Planned
-- Post-2.0 maintenance: drag reordering, per-monitor dock placement, per-module settings
-  page, signed installer and scheduled backups.
+- Per-module settings page and a signed installer.
 
 Earlier releases (1.0.0–1.2.0: dock shell, pins, auto-hide, 181-icon line set, icon
 picker, settings popup) predate this file; see the git history.
+
+---
+
+## [2.3.0] — 2026-12-24 — Quick add, screen text, your own dock order
+
+### Added
+- **Quick add** (Ctrl + Alt + A, or the tray menu): one line becomes a reminder, a task or a
+  note. `Modules/QuickAdd/QuickAddParser.cs` reads days, times and repeats; a painted strip
+  shows the result before it is saved. Text left behind is kept for the next time.
+- **Copy text from the screen** (Ctrl + Alt + T, the tray menu, or Quick Tools): freezes the
+  screens, lets you drag a box and reads it with the text reader built into Windows, offline.
+  The text goes to the clipboard and opens in the pill.
+- **Shortcuts** in Settings → General: choose another key combination for both tools, or
+  none. A combination that another app already uses is pointed out. Saved as
+  `QuickAddShortcut` and `ScreenTextShortcut`.
+- **Focus on a task**: a play button on every task starts, pauses and resumes the timer for
+  it, and the task shows the total time focused on it.
+- **Blanks** in prompts and snippets: `{name}` or any other word in braces is asked for, with a
+  live preview; `{date}` and `{time}` fill themselves in. Braces in code are left alone.
+- **Prompts**: search, and a **Type** button that types into the app you use.
+- **Dock position** in Settings → General: left or right side, and which screen. Panels, the
+  timer and the tooltips follow. Saved as `DockSide` and `DockMonitor`.
+- **Reorder the dock** by dragging, or with **Move up** and **Move down** in the right-click
+  menu, for both modules and pinned apps.
+- **Automatic backup**: one a day, the last 7 are kept, in RightDock's own folder or one you
+  choose. Only files it made itself are ever deleted. On by default; saved as
+  `AutoBackupEnabled` and `AutoBackupFolder`.
+- **Private copies stay private**: text that a password manager or browser marks as private is
+  not saved in the clipboard history and not shown in the pill.
+
+### Changed
+- **Quick Tools** now holds the screen text tool and guided breathing.
+- **Screen breaks** moved to the full Focus window and keep the settings they had. They stay
+  quiet while a focus break is running.
+- Builds against the Windows 10 SDK (19041) for the text reader; Windows 10 1809 is still the
+  oldest version supported.
+
+### Fixed
+- **Create backup…** failed every time with "the file is being used by another process".
+- Clicking the round check of a task, or a button on a reminder, also opened its editor.
+
+### Removed
+- The quick note in Quick Tools, which repeated the Notes module. Your notes are untouched.
 
 ---
 

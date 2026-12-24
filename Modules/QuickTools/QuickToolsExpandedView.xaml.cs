@@ -59,36 +59,15 @@ namespace RightDock.Modules.QuickTools
             try
             {
                 SetHeadline(_module.PanelHeadline, _module.PanelDetail);
-                BuildNotes();
                 BuildPatterns();
                 BuildSessions();
                 UpdateBreathStats();
                 UpdateBreathUi();
-                UpdateScreenBreakUi();
                 UpdateCycleChips();
             }
             finally
             {
                 _syncing = false;
-            }
-        }
-
-        private void BuildNotes()
-        {
-            List<NoteItem> notes = _module.RecentNotes(8);
-            EmptyNotesText.Visibility = notes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-            NotePanel.Children.Clear();
-            foreach (NoteItem note in notes)
-            {
-                string meta = ModuleUtil.FormatHistoryTime(note.UpdatedUtc);
-                if (!string.IsNullOrWhiteSpace(note.Category)) meta += ", " + note.Category;
-
-                var text = new StackPanel();
-                text.Children.Add(PanelUi.Title(note.DisplayTitle));
-                text.Children.Add(PanelUi.Meta(meta));
-                NotePanel.Children.Add(PanelUi.RowCard(this, text, "Open note " + note.DisplayTitle,
-                    () => _module.OpenNotes()));
             }
         }
 
@@ -194,57 +173,9 @@ namespace RightDock.Modules.QuickTools
             Cycles8.IsEnabled = idle;
         }
 
-        private void UpdateScreenBreakUi()
+        private void ScreenText_Click(object sender, RoutedEventArgs e)
         {
-            ScreenBreakToggle.IsChecked = _module.ScreenBreakEnabled;
-            NextBreakText.Text = _module.NextBreakText;
-            ScreenBreakHint.Text = "Look 20 feet away for 20 seconds, then stand up and stretch.";
-
-            int minutes = _module.ScreenBreakMinutes;
-            Minutes15.IsChecked = minutes == 15;
-            Minutes30.IsChecked = minutes == 30;
-            Minutes45.IsChecked = minutes == 45;
-            Minutes60.IsChecked = minutes == 60;
-
-            if (!CustomMinutesInput.IsKeyboardFocused)
-            {
-                CustomMinutesInput.Text = minutes.ToString();
-            }
-        }
-
-        private void SaveQuickNote_Click(object sender, RoutedEventArgs e)
-        {
-            SubmitQuickNote();
-        }
-
-        private void QuickNote_KeyDown(object sender, KeyEventArgs e)
-        {
-            if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
-            {
-                e.Handled = true;
-                SubmitQuickNote();
-            }
-        }
-
-        private void SubmitQuickNote()
-        {
-            string body = QuickNoteInput.Text;
-            if (string.IsNullOrWhiteSpace(body)) return;
-
-            if (_module.CaptureNote(body) == null)
-            {
-                QuickNoteStatus.Text = "Could not save the note.";
-                return;
-            }
-
-            QuickNoteStatus.Text = "Saved to Notes.";
-            QuickNoteInput.Text = string.Empty;
-            QuickNoteInput.Focus();
-        }
-
-        private void OpenNotes_Click(object sender, RoutedEventArgs e)
-        {
-            _module.OpenNotes();
+            _module.CopyScreenText();
         }
 
         private void Start_Click(object sender, RoutedEventArgs e)
@@ -276,49 +207,6 @@ namespace RightDock.Modules.QuickTools
             }
 
             UpdateCycleChips();
-        }
-
-        private void ScreenBreak_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_syncing) return;
-            _module.SetScreenBreakEnabled(ScreenBreakToggle.IsChecked == true);
-        }
-
-        private void Minutes_Click(object sender, RoutedEventArgs e)
-        {
-            if (_syncing) return;
-
-            if (sender is FrameworkElement element && element.Tag is string tag
-                && int.TryParse(tag, out int minutes))
-            {
-                _module.SetScreenBreakMinutes(minutes);
-            }
-        }
-
-        private void ApplyMinutes_Click(object sender, RoutedEventArgs e)
-        {
-            if (_syncing) return;
-
-            if (!int.TryParse(CustomMinutesInput.Text.Trim(), out int minutes)
-                || minutes < 1 || minutes > 240)
-            {
-                ScreenBreakHint.Text = "Enter a whole number between 1 and 240 minutes.";
-                return;
-            }
-
-            _module.SetScreenBreakMinutes(minutes);
-        }
-
-        private void RemindNow_Click(object sender, RoutedEventArgs e)
-        {
-            if (_syncing) return;
-            _module.FireBreakNow();
-        }
-
-        private void ResetTimer_Click(object sender, RoutedEventArgs e)
-        {
-            if (_syncing) return;
-            _module.ResetScreenBreakTimer();
         }
     }
 }

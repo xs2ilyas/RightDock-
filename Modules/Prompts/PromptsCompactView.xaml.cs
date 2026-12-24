@@ -19,6 +19,7 @@ namespace RightDock.Modules.Prompts
 
         private string _editingId;
         private string _pendingDeleteId;
+        private FillInCard _filling;
         private bool _editorDeleteArmed;
         private bool _subscribed;
 
@@ -78,19 +79,38 @@ namespace RightDock.Modules.Prompts
 
         private void RefreshList()
         {
-            List<PromptItem> prompts = _module.Query();
+            List<PromptItem> all = _module.Query();
+            string search = SearchInput.Text.Trim();
+            List<PromptItem> prompts = PromptsModule.Search(all, search);
 
-            SetHeadline(prompts.Count == 0
+            SetHeadline(all.Count == 0
                     ? "No prompts yet"
-                    : prompts.Count + (prompts.Count == 1 ? " prompt" : " prompts"),
-                prompts.Count == 0 ? "Keep the text you reuse in one place" : "Copy one, then paste it anywhere");
+                    : (search.Length == 0 ? string.Empty : prompts.Count + " of ")
+                        + all.Count + (all.Count == 1 ? " prompt" : " prompts"),
+                all.Count == 0 ? "Keep the text you reuse in one place" : "Copy one, or type it into the app you use");
+
+            // Without prompts there is nothing to search, so New prompt takes the whole row.
+            bool searchable = all.Count > 0 || search.Length > 0;
+            SearchInput.Visibility = searchable ? Visibility.Visible : Visibility.Collapsed;
+            SearchColumn.Width = searchable ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            NewColumn.Width = searchable ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+
+            EmptyText.Text = all.Count == 0
+                ? "Save text you reuse often, then copy or type it from here."
+                : "No prompts match \"" + search + "\".";
             EmptyText.Visibility = prompts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
             PromptPanel.Children.Clear();
             foreach (PromptItem prompt in prompts)
             {
-                PromptPanel.Children.Add(BuildRow(prompt));
+                PromptPanel.Children.Add(_filling?.ItemId == prompt.Id ? _filling : BuildRow(prompt));
             }
+        }
+
+        private void Search_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            _pendingDeleteId = null;
+            if (IsLoaded) RefreshList();
         }
 
         private FrameworkElement BuildRow(PromptItem prompt)
@@ -110,13 +130,17 @@ namespace RightDock.Modules.Prompts
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 MaxHeight = 32,
             });
+            string blanks = TextBlanks.Describe(prompt.Body);
+            if (blanks.Length > 0) stack.Children.Add(PanelUi.Meta(blanks));
 
             bool armed = string.Equals(_pendingDeleteId, prompt.Id, StringComparison.Ordinal);
             var actions = new Grid { Margin = new Thickness(0, 8, 0, 0) };
-            Button copy = PanelUi.SoftButton(this, "Copy", "Copy the prompt text", "Copy prompt " + prompt.DisplayTitle,
-                () => CopyPrompt(prompt));
-            copy.HorizontalAlignment = HorizontalAlignment.Left;
-            actions.Children.Add(copy);
+            var main = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+            main.Children.Add(PanelUi.SoftButton(this, "Copy", "Copy the prompt text", "Copy prompt " + prompt.DisplayTitle,
+                () => Use(prompt, false)));
+            main.Children.Add(PanelUi.SoftButton(this, "Type", "Type it into the last app you used", "Type prompt " + prompt.DisplayTitle,
+                () => Use(prompt, true)));
+            actions.Children.Add(main);
 
             var icons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             icons.Children.Add(PanelUi.IconButton(this, PanelUi.GlyphEdit, "Edit", "Edit prompt " + prompt.DisplayTitle,
@@ -129,12 +153,38 @@ namespace RightDock.Modules.Prompts
             return PanelUi.Card(stack);
         }
 
-        private void CopyPrompt(PromptItem prompt)
+        /// <summary>Copies or types a prompt; one with blanks turns into a small form first.</summary>
+        private void Use(PromptItem prompt, bool type)
         {
             _pendingDeleteId = null;
+            _filling = null;
 
-            if (TryCopy(prompt.Body))
+            if (TextBlanks.ToAsk(prompt.Body).Count > 0)
             {
+                _filling = new FillInCard(this, prompt.Id, prompt.DisplayTitle, prompt.Body, type,
+                    (text, typeIt) => Send(prompt, text, typeIt),
+                    () =>
+                    {
+                        _filling = null;
+                        RefreshList();
+                    });
+                RefreshList();
+                return;
+            }
+
+            Send(prompt, TextBlanks.Fill(prompt.Body, null, DateTime.Now), type);
+        }
+
+        private void Send(PromptItem prompt, string text, bool type)
+        {
+            if (type)
+            {
+                if (_module.TryStartTyping(text, out string error)) _filling = null;
+                else ShowStatus(error, error: true);
+            }
+            else if (TryCopy(text))
+            {
+                _filling = null;
                 ShowStatus("Copied \"" + prompt.DisplayTitle + "\" to the clipboard.");
             }
             else

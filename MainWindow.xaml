@@ -24,7 +24,7 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <ScrollViewer Grid.Row="1" Margin="0,12,0,0"
+            <ScrollViewer x:Name="ItemScroller" Grid.Row="1" Margin="0,12,0,0"
                           VerticalScrollBarVisibility="Hidden"
                           HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
@@ -39,28 +39,28 @@
                 <Border x:Name="BottomDivider" Height="1" Background="#222A36" Margin="11,0,11,8"/>
                 <Button x:Name="AddButton" Style="{StaticResource DockButton}"
                         AutomationProperties.Name="Add app"
-                        ToolTip="Add app" ToolTipService.Placement="Left"
+                        ToolTip="Add app"
                         Click="AddButton_Click">
                     <TextBlock Text="&#xE710;" FontFamily="{StaticResource Rd.Icons}" FontSize="15"
                                Foreground="#B4BDCB"/>
                 </Button>
                 <Button x:Name="SettingsButton" Style="{StaticResource DockButton}"
                         AutomationProperties.Name="Settings"
-                        ToolTip="Settings" ToolTipService.Placement="Left"
+                        ToolTip="Settings"
                         Margin="0,3,0,0" Click="SettingsButton_Click">
                     <TextBlock Text="&#xE713;" FontFamily="{StaticResource Rd.Icons}" FontSize="15"
                                Foreground="#B4BDCB"/>
                 </Button>
                 <Button x:Name="MinimizeButton" Style="{StaticResource DockButton}"
                         AutomationProperties.Name="Minimize to tray"
-                        ToolTip="Minimize to tray" ToolTipService.Placement="Left"
+                        ToolTip="Minimize to tray"
                         Margin="0,3,0,0" Click="MinimizeButton_Click">
                     <TextBlock Text="&#xE921;" FontFamily="{StaticResource Rd.Icons}" FontSize="13"
                                Foreground="#B4BDCB"/>
                 </Button>
                 <Button x:Name="CloseButton" Style="{StaticResource DockButton}"
                         AutomationProperties.Name="Close dock"
-                        ToolTip="Close dock" ToolTipService.Placement="Left"
+                        ToolTip="Close dock"
                         Margin="0,3,0,0" Click="CloseButton_Click">
                     <TextBlock Text="&#xE7E8;" FontFamily="{StaticResource Rd.Icons}" FontSize="14"
                                Foreground="#7D8798"/>

@@ -404,6 +404,10 @@ CREATE INDEX IF NOT EXISTS IX_SnippetTagAssignments_Tag ON SnippetTagAssignments
                         DataSource = destinationPath,
                         Mode = SqliteOpenMode.ReadWriteCreate,
                         Cache = SqliteCacheMode.Private,
+
+                        // A pooled connection keeps the file open after it is closed, and the
+                        // copy could then not be zipped.
+                        Pooling = false,
                     };
 
                     using (var target = new SqliteConnection(builder.ToString()))

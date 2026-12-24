@@ -60,11 +60,12 @@ namespace RightDock.Modules.Tasks
                 TaskPanel.Children.Clear();
                 foreach (TaskItem task in tasks)
                 {
-                    TaskPanel.Children.Add(TaskUi.Row(this, task, false,
+                    TaskPanel.Children.Add(TaskUi.Row(this, task, false, _module.FocusStateOf(task),
                         done =>
                         {
                             if (!_syncing) _module.ToggleCompleted(task.Id, done);
                         },
+                        () => _module.ToggleFocus(task),
                         () => _module.EditFromCompact(task.Id)));
                 }
             }

@@ -34,6 +34,12 @@ namespace RightDock.Modules
 
         internal Action<string> RefreshModule { get; set; }
 
+        /// <summary>Another module, ready to use, or null while it is switched off.</summary>
+        internal Func<string, IProductivityModule> FindModule { get; set; }
+
+        /// <summary>Starts copying text from the screen.</summary>
+        internal Action CaptureScreenText { get; set; }
+
         internal Func<string, string> LoadModuleConfig { get; set; }
 
         internal Action<string, string> SaveModuleConfig { get; set; }

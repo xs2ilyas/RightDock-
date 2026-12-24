@@ -45,6 +45,9 @@ namespace RightDock.Modules.Focus
 
         internal event Action Changed;
 
+        /// <summary>Raised when the timer starts, pauses, stops or moves on; not on every second.</summary>
+        internal event Action RunStateChanged;
+
         public event Action SurfaceChanged;
 
         public override string Id => "focus";
@@ -56,6 +59,8 @@ namespace RightDock.Modules.Focus
         public override string IconKey => "lucide:timer";
 
         internal AppSettings Settings => _context?.Settings;
+
+        internal ScreenBreaks Breaks { get; private set; }
 
         internal FocusPhase Phase => _phase;
 
@@ -120,6 +125,8 @@ namespace RightDock.Modules.Focus
             _store = new FocusStore(context.Database);
             _tasks = new TaskStore(context.Database);
             _plannedSeconds = FocusMinutes * 60;
+            Breaks = new ScreenBreaks(context, () => _running && _phase == FocusPhase.Break, OpenHistory);
+            Breaks.Changed += () => Changed?.Invoke();
 
             _timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(200) };
             _timer.Tick += OnTick;
@@ -130,11 +137,13 @@ namespace RightDock.Modules.Focus
         public override void Activate()
         {
             _store?.FinalizeStaleSessions();
+            Breaks?.Start();
             RefreshData();
         }
 
         public override void Deactivate()
         {
+            Breaks?.Stop();
             CloseSurface();
             ClosePrompt();
             _timer?.Stop();
@@ -148,6 +157,7 @@ namespace RightDock.Modules.Focus
             _plannedSeconds = FocusMinutes * 60;
             RefreshData();
             SurfaceChanged?.Invoke();
+            RunStateChanged?.Invoke();
         }
 
         public override FrameworkElement CreateCompactView()
@@ -354,6 +364,7 @@ namespace RightDock.Modules.Focus
             _timer.Stop();
 
             RaiseChanged();
+            RunStateChanged?.Invoke();
         }
 
         internal void Resume()
@@ -367,6 +378,7 @@ namespace RightDock.Modules.Focus
             _timer.Start();
 
             RaiseChanged();
+            RunStateChanged?.Invoke();
         }
 
         /// <summary>Stops the timer and returns to a fresh focus session.</summary>
@@ -385,6 +397,34 @@ namespace RightDock.Modules.Focus
 
             RefreshData();
             SurfaceChanged?.Invoke();
+            RunStateChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// The play button on a task. Pressed again it pauses and resumes; pressed on another task
+        /// it ends the session under way, keeps the time already spent, and starts a new one.
+        /// </summary>
+        internal void ToggleForTask(string taskId, string title)
+        {
+            if (string.IsNullOrWhiteSpace(taskId)) return;
+
+            if (IsActive && IsFocusingOn(taskId))
+            {
+                Toggle();
+                return;
+            }
+
+            Stop();
+            SetTask(taskId, title);
+            Start();
+            if (_window == null || !_window.IsVisible) ShowWindow(compact: true);
+        }
+
+        /// <summary>True while a focus session for this task runs or is paused.</summary>
+        internal bool IsFocusingOn(string taskId)
+        {
+            return IsActive && _phase == FocusPhase.Focus && taskId != null
+                && string.Equals(_taskId, taskId, StringComparison.Ordinal);
         }
 
         /// <summary>Ends the current phase early and moves to the next one, keeping the run state.</summary>
@@ -407,6 +447,7 @@ namespace RightDock.Modules.Focus
             {
                 RefreshData();
                 SurfaceChanged?.Invoke();
+                RunStateChanged?.Invoke();
             }
         }
 
@@ -458,6 +499,7 @@ namespace RightDock.Modules.Focus
             _timer.Start();
             RaiseChanged();
             SurfaceChanged?.Invoke();
+            RunStateChanged?.Invoke();
         }
 
         private void SwitchPhase(FocusPhase phase)
@@ -532,6 +574,7 @@ namespace RightDock.Modules.Focus
 
             RefreshData();
             SurfaceChanged?.Invoke();
+            RunStateChanged?.Invoke();
         }
 
         private void ShowToast(bool focusEnded, bool autoStart, string task)

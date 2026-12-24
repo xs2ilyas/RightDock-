@@ -7,8 +7,17 @@
 
     <Grid>
         <StackPanel x:Name="ListPanel">
-            <Button Style="{StaticResource MdPrimaryButton}" Content="New prompt" Padding="12,9"
-                    Click="New_Click" AutomationProperties.AutomationId="PromptNew"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="SearchColumn" Width="*"/>
+                    <ColumnDefinition x:Name="NewColumn" Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="SearchInput" Style="{StaticResource MdInput}" Padding="9,8" FontSize="12.5"
+                         Tag="Search prompts" Margin="0,0,7,0" TextChanged="Search_TextChanged"
+                         AutomationProperties.AutomationId="PromptSearch" AutomationProperties.Name="Search prompts"/>
+                <Button x:Name="NewButton" Grid.Column="1" Style="{StaticResource MdPrimaryButton}" Content="New prompt" Padding="14,9"
+                        Click="New_Click" AutomationProperties.AutomationId="PromptNew"/>
+            </Grid>
 
             <TextBlock x:Name="StatusText" FontSize="12" Foreground="{DynamicResource Rd.Accent}" Margin="1,9,0,0"
                        TextWrapping="Wrap" Visibility="Collapsed"
@@ -20,7 +29,7 @@
             </ScrollViewer>
 
             <TextBlock x:Name="EmptyText" Style="{StaticResource MdCaption}" Margin="1,2,0,4" FontSize="12"
-                       Text="Save text you reuse often, then copy it here with one click."/>
+                       Text="Save text you reuse often, then copy or type it from here."/>
         </StackPanel>
 
         <StackPanel x:Name="EditorPanel" Visibility="Collapsed">
@@ -39,11 +48,14 @@
                      AutomationProperties.Name="Prompt title"/>
 
             <TextBlock Style="{StaticResource MdSectionTitle}" Text="Prompt" Margin="1,10,0,6"/>
-            <TextBox x:Name="BodyInput" Style="{StaticResource MdInput}" Height="190"
+            <TextBox x:Name="BodyInput" Style="{StaticResource MdInput}" Height="180"
                      AutomationProperties.AutomationId="PromptBody"
                      AutomationProperties.Name="Prompt text"
                      AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
                      VerticalScrollBarVisibility="Auto"/>
+
+            <TextBlock Style="{StaticResource MdCaption}" Margin="1,5,0,0" TextWrapping="Wrap"
+                       Text="Write {name} or any other word in braces for a blank to fill in each time. {date} and {time} fill themselves in."/>
 
             <TextBlock x:Name="ErrorText" Foreground="{StaticResource Rd.Danger}" FontSize="12" Margin="1,7,0,0"
                        TextWrapping="Wrap" Visibility="Collapsed"/>

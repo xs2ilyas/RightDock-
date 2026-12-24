@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
@@ -53,7 +54,10 @@ namespace RightDock
         private int _modalDepth;
         private int _popupCount;
         private DateTime _hideDeadline = DateTime.MaxValue;
-        private double _dpiScale = 1;
+        private ScreenFit.Area _area;
+        private bool _neighbour;
+        private readonly DragReorder _moduleOrder;
+        private readonly DragReorder _pinOrder;
         private Color _iconColor;
         private Brush _iconBrush = FallbackTextBrush;
 
@@ -78,7 +82,11 @@ namespace RightDock
 
             _iconColor = ParseIconColor(_settings.IconColor);
             _iconBrush = CreateFrozenBrush(_iconColor);
+            _moduleOrder = new DragReorder(ModulesPanel, ItemScroller, OnDragging, OnModuleMoved);
+            _pinOrder = new DragReorder(AppsPanel, ItemScroller, OnDragging, OnPinMoved);
             CaptureDefaultDockLook();
+            DockPlace.Use(_settings);
+            ApplyDockSide();
             ApplyDockWidth();
             ApplyDockColor(_settings.DockColor);
             RebuildButtons();
@@ -130,17 +138,17 @@ namespace RightDock
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
-            _dpiScale = ScreenFit.Primary().Scale;
+            LocateDock();
 
-            if (_appBar.Reserve(_dpiScale))
+            if (_appBar.Reserve(_area, DockPlace.OnLeft))
             {
                 NativeMethods.RECT r = _appBar.ReservedRect;
                 PlaceWindow(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
                 _dockShown = true;
                 if (_settings.AutoHide) _hideDeadline = DateTime.UtcNow.AddMilliseconds(1600);
 
-                NativeMethods.RECT monitor = _appBar.MonitorRect;
-                Services.Log.Info("Dock placed: DPI " + Math.Round(_dpiScale * 100) + "%, monitor "
+                NativeMethods.RECT monitor = _area.Monitor;
+                Services.Log.Info("Dock placed: DPI " + Math.Round(_area.Scale * 100) + "%, monitor "
                     + monitor.Left + "," + monitor.Top + " " + (monitor.Right - monitor.Left) + "x"
                     + (monitor.Bottom - monitor.Top) + ", dock " + r.Left + "," + r.Top + " "
                     + (r.Right - r.Left) + "x" + (r.Bottom - r.Top) + ".");
@@ -201,7 +209,9 @@ namespace RightDock
             }
             else if (msg == NativeMethods.WM_DPICHANGED)
             {
+                // Once more after WPF resized the window for the new scaling by itself.
                 RefreshGeometry();
+                Dispatcher.BeginInvoke(new Action(RefreshGeometry));
             }
             else if (msg == NativeMethods.WM_POWERBROADCAST)
             {
@@ -230,17 +240,71 @@ namespace RightDock
             return elapsed * 1000.0 / Stopwatch.Frequency < 250.0;
         }
 
+        /// <summary>
+        /// Reads the dock's monitor afresh. Its scaling can change while the dock is hidden, and
+        /// the monitor itself can be unplugged.
+        /// </summary>
+        private void LocateDock()
+        {
+            _area = DockPlace.Area();
+            _neighbour = DockPlace.HasNeighbour(_area.Monitor,
+                ScreenFit.Screens().Select(screen => screen.Area.Monitor), DockPlace.OnLeft);
+        }
+
         private void RefreshGeometry()
         {
-            if (_closing) return;
+            if (_closing || _appBar == null) return;
 
-            // Read from the monitor itself: the dock always sits on the main one, whose scaling
-            // can change while the window is still off-screen.
-            _dpiScale = ScreenFit.Primary().Scale;
-            if (!_dockShown || !_appBar.Reserve(_dpiScale)) return;
+            LocateDock();
+            if (_dockShown)
+            {
+                if (!_appBar.Reserve(_area, DockPlace.OnLeft)) return;
+                NativeMethods.RECT r = _appBar.ReservedRect;
+                SlideTo(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, hides: false, animate: false);
+            }
+            else if (!_hiddenByTray)
+            {
+                // Wait past the edge as it is now, not where it was.
+                _slideTimer.Stop();
+                int width = HiddenWidth;
+                PlaceWindow(HiddenLeft(width), _area.Monitor.Top, width, _area.Monitor.Bottom - _area.Monitor.Top);
+                CompleteHide();
+            }
+        }
 
-            NativeMethods.RECT r = _appBar.ReservedRect;
-            SlideTo(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, hides: false, animate: false);
+        private int HiddenWidth => _currentWidth > 0 ? _currentWidth : (int)Math.Round(_appBar.Width * _area.Scale);
+
+        private int HiddenLeft(int width)
+        {
+            return DockPlace.OnLeft ? _area.Monitor.Left - width : _area.Monitor.Right;
+        }
+
+        /// <summary>The line, the marker of an open panel and the tooltips face the middle of the screen.</summary>
+        private void ApplyDockSide()
+        {
+            bool left = DockPlace.OnLeft;
+            DockShell.BorderThickness = left ? new Thickness(0, 0, 1, 0) : new Thickness(1, 0, 0, 0);
+            Resources["Dock.IndicatorSide"] = left ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+            foreach (Button button in new[] { AddButton, SettingsButton, MinimizeButton, CloseButton })
+            {
+                ToolTipService.SetPlacement(button, TooltipSide);
+            }
+        }
+
+        private static PlacementMode TooltipSide => DockPlace.OnLeft ? PlacementMode.Right : PlacementMode.Left;
+
+        /// <summary>Another side or monitor was chosen in Settings: move there at once.</summary>
+        private void OnDockPlaceChanged()
+        {
+            _slideTimer.Stop();
+            _appBar.Unregister();
+            DockPlace.Use(_settings);
+            ApplyDockSide();
+            ApplyDockWidth();
+            RebuildButtons();
+            RebuildModuleButtons();
+            _dockShown = true;
+            RefreshGeometry();
         }
 
         private void OnFullscreenChanged(bool isFullscreen)
@@ -263,6 +327,7 @@ namespace RightDock
         private void OnHoverTick(object sender, EventArgs e)
         {
             if (_closing || _hiddenByTray || _modalDepth > 0 || _popupCount > 0) return;
+            if (_services?.ScreenText.IsOpen == true) return;
 
             if (_suppressedByFullscreen)
             {
@@ -284,12 +349,12 @@ namespace RightDock
                 return;
             }
 
-            NativeMethods.RECT monitor = _appBar?.MonitorRect ?? default;
-            if (monitor.Right == 0) return;
+            NativeMethods.RECT monitor = _area.Monitor;
+            if (monitor.Right == monitor.Left) return;
             if (!NativeMethods.GetCursorPos(out NativeMethods.POINT pt)) return;
 
             bool inBand = pt.Y >= monitor.Top && pt.Y < monitor.Bottom;
-            bool atEdge = inBand && pt.X >= monitor.Right - EdgeRevealPixels;
+            bool atEdge = DockPlace.AtEdge(monitor, pt, DockPlace.OnLeft, EdgeRevealPixels);
             bool overDock = _dockShown && inBand
                 && pt.X >= _currentLeft - RevealMargin
                 && pt.X <= _currentLeft + _currentWidth + RevealMargin
@@ -324,7 +389,7 @@ namespace RightDock
         private void ShowDock()
         {
             if (_dockShown) return;
-            if (!_appBar.Reserve(_dpiScale)) return;
+            if (!_appBar.Reserve(_area, DockPlace.OnLeft)) return;
 
             _dockShown = true;
             _hideDeadline = DateTime.MaxValue;
@@ -340,25 +405,45 @@ namespace RightDock
             _dockShown = false;
             _hideDeadline = DateTime.MaxValue;
 
-            int left = _appBar.MonitorRect.Right;
-            int top = _currentHeight > 0 ? _currentTop : _appBar.MonitorRect.Top;
-            int width = _currentWidth > 0 ? _currentWidth : (int)Math.Round(_appBar.Width * _dpiScale);
-            int height = _currentHeight > 0 ? _currentHeight : _appBar.MonitorRect.Bottom - _appBar.MonitorRect.Top;
+            int width = HiddenWidth;
+            int top = _currentHeight > 0 ? _currentTop : _area.Monitor.Top;
+            int height = _currentHeight > 0 ? _currentHeight : _area.Monitor.Bottom - _area.Monitor.Top;
 
-            SlideTo(left, top, width, height, hides: true, animate: true);
+            SlideTo(HiddenLeft(width), top, width, height, hides: true, animate: true);
         }
 
         private void PlaceWindow(int left, int top, int width, int height)
         {
             if (width <= 0 || height <= 0) return;
 
-            NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_TOPMOST, left, top, width, height,
-                NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
-
             _currentLeft = left;
             _currentTop = top;
             _currentWidth = width;
             _currentHeight = height;
+
+            // With another monitor past the edge the window ends at the edge instead, and the
+            // dock keeps its width inside it, so it still looks as if it slides away.
+            int right = left + width;
+            if (_neighbour)
+            {
+                left = Math.Max(left, _area.Monitor.Left);
+                right = Math.Min(right, _area.Monitor.Right);
+            }
+
+            bool cut = right - left < width;
+            DockShell.Width = cut ? _appBar.Width : double.NaN;
+            DockShell.HorizontalAlignment = !cut ? HorizontalAlignment.Stretch
+                : DockPlace.OnLeft ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+
+            if (right <= left)
+            {
+                NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_TOPMOST, 0, 0, 0, 0, NativeMethods.SWP_NOACTIVATE
+                    | NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_HIDEWINDOW);
+                return;
+            }
+
+            NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_TOPMOST, left, top, right - left, height,
+                NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
         }
 
         private void SlideTo(int targetLeft, int top, int width, int height, bool hides, bool animate)
@@ -407,8 +492,7 @@ namespace RightDock
 
         private bool IsFullscreenOnDockMonitor()
         {
-            return ScreenFit.IsFullscreenAppOn(
-                NativeMethods.MonitorFromWindow(_hwnd, NativeMethods.MONITOR_DEFAULTTONEAREST));
+            return ScreenFit.IsFullscreenAppOn(_area.Handle);
         }
 
         // ---- Dock width --------------------------------------------------------------------
@@ -422,7 +506,10 @@ namespace RightDock
 
             _iconSize = AppSettings.FitIconSize(_settings.IconSize, width);
             Resources["Dock.ButtonSize"] = (double)button;
-            Resources["Dock.IndicatorMargin"] = new Thickness(-Math.Min(4, gap - 1), 0, 0, 0);
+            double outside = -Math.Min(4, gap - 1);
+            Resources["Dock.IndicatorMargin"] = DockPlace.OnLeft
+                ? new Thickness(0, 0, outside, 0)
+                : new Thickness(outside, 0, 0, 0);
 
             double inset = Math.Min(11, Math.Round(width * 0.22));
             ModulesDivider.Margin = new Thickness(inset, 8, inset, 8);
@@ -438,17 +525,19 @@ namespace RightDock
             RefreshGeometry();
         }
 
-        /// <summary>Opens a dialog just left of the dock, inside the usable part of its screen.</summary>
+        /// <summary>Opens a dialog right beside the dock, inside the usable part of its screen.</summary>
         private void PlaceBesideDock(Window window)
         {
-            ScreenFit.Area area = ScreenFit.Primary();
+            ScreenFit.Area area = DockPlace.Area();
             window.MaxHeight = area.Height - 12;
             window.MaxWidth = area.Width - 12;
             window.Loaded += (_, __) => ScreenFit.Place(window, area, () =>
             {
                 double dockLeft = (_currentLeft - area.Work.Left) / area.Scale;
-                ScreenFit.MoveTo(window, area, dockLeft - window.ActualWidth - 4,
-                    (area.Height - window.ActualHeight) / 2);
+                double left = DockPlace.OnLeft
+                    ? dockLeft + _currentWidth / area.Scale + 4
+                    : dockLeft - window.ActualWidth - 4;
+                ScreenFit.MoveTo(window, area, left, (area.Height - window.ActualHeight) / 2);
             });
         }
 
@@ -464,8 +553,9 @@ namespace RightDock
                     ToolTip = pin.Name,
                     Margin = new Thickness(0, 2, 0, 2),
                 };
-                ToolTipService.SetPlacement(button, PlacementMode.Left);
+                ToolTipService.SetPlacement(button, TooltipSide);
                 AutomationProperties.SetName(button, pin.Name);
+                _pinOrder.Attach(button);
 
                 button.Content = BuildPinVisual(pin);
 
@@ -492,8 +582,9 @@ namespace RightDock
                     ToolTip = entry.Module.Name,
                     Margin = new Thickness(0, 2, 0, 2),
                 };
-                ToolTipService.SetPlacement(button, PlacementMode.Left);
+                ToolTipService.SetPlacement(button, TooltipSide);
                 AutomationProperties.SetName(button, entry.Module.Name);
+                _moduleOrder.Attach(button);
 
                 string iconKey = string.IsNullOrWhiteSpace(entry.State.IconKey)
                     ? entry.Module.IconKey
@@ -528,6 +619,38 @@ namespace RightDock
             UpdateActiveIndicators();
         }
 
+        // ---- Order -------------------------------------------------------------------------
+
+        /// <summary>The dock stays where it is while one of its buttons is being dragged.</summary>
+        private void OnDragging(bool dragging)
+        {
+            _modalDepth = Math.Max(0, _modalDepth + (dragging ? 1 : -1));
+        }
+
+        private void OnPinMoved(int from, int to)
+        {
+            DragReorder.Move(_pins, from, to);
+            PinStore.Save(_pins);
+            RebuildButtons();
+        }
+
+        private void OnModuleMoved(int from, int to)
+        {
+            List<ModuleEntry> entries = _modules?.GetDockEntries();
+            if (entries != null && from < entries.Count) _modules.MoveInDock(entries[from].Module.Id, to);
+        }
+
+        /// <summary>"Move up" and "Move down", for those who would rather not drag.</summary>
+        private static void AddMoveItems(ContextMenu menu, int index, int count, Action<int, int> move)
+        {
+            var up = new MenuItem { Header = "Move up", IsEnabled = index > 0 };
+            up.Click += (_, __) => move(index, index - 1);
+            var down = new MenuItem { Header = "Move down", IsEnabled = index < count - 1 };
+            down.Click += (_, __) => move(index, index + 1);
+            menu.Items.Add(up);
+            menu.Items.Add(down);
+        }
+
         private void UpdateActiveIndicators()
         {
             if (_modules == null) return;
@@ -552,6 +675,8 @@ namespace RightDock
             var menu = new ContextMenu();
             menu.Items.Add(openItem);
             menu.Items.Add(customizeItem);
+            List<ModuleEntry> entries = _modules.GetDockEntries();
+            AddMoveItems(menu, entries.IndexOf(entry), entries.Count, OnModuleMoved);
             menu.Items.Add(hideItem);
             menu.Opened += (_, __) => _modalDepth++;
             menu.Closed += (_, __) => _modalDepth = Math.Max(0, _modalDepth - 1);
@@ -618,6 +743,7 @@ namespace RightDock
 
             var menu = new ContextMenu();
             menu.Items.Add(changeItem);
+            AddMoveItems(menu, _pins.IndexOf(pin), _pins.Count, OnPinMoved);
             menu.Items.Add(removeItem);
             menu.Opened += (_, __) => _modalDepth++;
             menu.Closed += (_, __) => _modalDepth = Math.Max(0, _modalDepth - 1);
@@ -739,6 +865,7 @@ namespace RightDock
 
             settings.DockColorChanged += ApplyDockColor;
             settings.DockWidthChanged += OnDockWidthChanged;
+            settings.DockPlaceChanged += OnDockPlaceChanged;
 
             settings.IconSizeChanged += size =>
             {

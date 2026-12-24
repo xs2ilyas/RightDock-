@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
@@ -47,7 +49,47 @@ namespace RightDock.Services
             }
         }
 
-        /// <summary>The main monitor, where the dock lives.</summary>
+        /// <summary>One connected monitor.</summary>
+        internal sealed class Screen
+        {
+            internal Screen(string device, bool isMain, Area area)
+            {
+                Device = device;
+                IsMain = isMain;
+                Area = area;
+            }
+
+            /// <summary>The name Windows gives it, such as \\.\DISPLAY2.</summary>
+            internal string Device { get; }
+
+            internal bool IsMain { get; }
+
+            internal Area Area { get; }
+        }
+
+        /// <summary>Every connected monitor: the main one first, the others from left to right.</summary>
+        internal static List<Screen> Screens()
+        {
+            var screens = new List<Screen>();
+            NativeMethods.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (monitor, _, __, ___) =>
+            {
+                var info = new NativeMethods.MONITORINFOEX { cbSize = Marshal.SizeOf<NativeMethods.MONITORINFOEX>() };
+                if (NativeMethods.GetMonitorInfoEx(monitor, ref info))
+                {
+                    screens.Add(new Screen(info.szDevice, (info.dwFlags & NativeMethods.MONITORINFOF_PRIMARY) != 0,
+                        new Area(info.rcMonitor, info.rcWork, ScaleOf(monitor), monitor)));
+                }
+
+                return true;
+            }, IntPtr.Zero);
+
+            return screens.OrderByDescending(screen => screen.IsMain)
+                .ThenBy(screen => screen.Area.Monitor.Left)
+                .ThenBy(screen => screen.Area.Monitor.Top)
+                .ToList();
+        }
+
+        /// <summary>The main monitor.</summary>
         internal static Area Primary()
         {
             return FromPoint(new NativeMethods.POINT { X = 0, Y = 0 });

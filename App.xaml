@@ -9,9 +9,10 @@
                 <ResourceDictionary Source="Modules/ModuleTheme.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- The dock replaces these two when its width changes. -->
+            <!-- The dock replaces these when its width or side changes. -->
             <sys:Double x:Key="Dock.ButtonSize">40</sys:Double>
             <Thickness x:Key="Dock.IndicatorMargin">-4,0,0,0</Thickness>
+            <HorizontalAlignment x:Key="Dock.IndicatorSide">Left</HorizontalAlignment>
 
             <Style x:Key="DockButton" TargetType="Button">
                 <Setter Property="Width" Value="{DynamicResource Dock.ButtonSize}"/>
@@ -31,7 +32,7 @@
                                 </Border>
                                 <!-- Accent pill that marks a module whose panel is open (Tag = "active"). -->
                                 <Border x:Name="Indicator" Width="3" Height="16" CornerRadius="1.5"
-                                        Background="{StaticResource Rd.Accent}" HorizontalAlignment="Left"
+                                        Background="{StaticResource Rd.Accent}" HorizontalAlignment="{DynamicResource Dock.IndicatorSide}"
                                         Margin="{DynamicResource Dock.IndicatorMargin}" VerticalAlignment="Center"
                                         Visibility="Collapsed"/>
                             </Grid>

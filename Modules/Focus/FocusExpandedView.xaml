@@ -46,6 +46,37 @@
                 <TextBlock x:Name="TaskHint" Style="{StaticResource MdCaption}" Margin="1,0,0,9"
                            Text="Pick a task to record it with the session."/>
                 <WrapPanel x:Name="TaskPanel"/>
+
+                <Border Style="{StaticResource MdCard}" Margin="0,14,0,0" Padding="18,14">
+                    <StackPanel>
+                        <Grid>
+                            <StackPanel Margin="0,0,60,0">
+                                <TextBlock Style="{StaticResource MdBody}" FontSize="14" Text="Screen breaks"/>
+                                <TextBlock x:Name="ScreenBreakText" Style="{StaticResource MdSubtitle}" Text="Off"/>
+                            </StackPanel>
+                            <ToggleButton x:Name="ScreenBreakToggle" Style="{StaticResource MdToggleSwitch}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Top" Click="ScreenBreak_Click"
+                                          AutomationProperties.Name="Screen break reminders"
+                                          AutomationProperties.AutomationId="ScreenBreakToggle"/>
+                        </Grid>
+                        <TextBlock x:Name="ScreenBreakHint" Style="{StaticResource MdCaption}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                        <WrapPanel Margin="0,10,0,0">
+                            <ToggleButton x:Name="Minutes15" Style="{StaticResource MdChip}" Content="15 min" Tag="15"
+                                          Click="BreakMinutes_Click"/>
+                            <ToggleButton x:Name="Minutes30" Style="{StaticResource MdChip}" Content="30 min" Tag="30"
+                                          Click="BreakMinutes_Click"/>
+                            <ToggleButton x:Name="Minutes45" Style="{StaticResource MdChip}" Content="45 min" Tag="45"
+                                          Click="BreakMinutes_Click"/>
+                            <ToggleButton x:Name="Minutes60" Style="{StaticResource MdChip}" Content="60 min" Tag="60"
+                                          Click="BreakMinutes_Click"/>
+                            <TextBox x:Name="BreakMinutesInput" Style="{StaticResource MdInput}" Width="58" Padding="7,4" Margin="4,0,0,6"
+                                     ToolTip="Your own interval, 1 to 240 minutes" AutomationProperties.Name="Minutes between screen breaks"/>
+                            <Button Style="{StaticResource MdGhostButton}" Content="Apply" Margin="8,0,0,6" Click="ApplyBreakMinutes_Click"/>
+                        </WrapPanel>
+                        <Button Style="{StaticResource MdGhostButton}" Content="Remind me now" HorizontalAlignment="Left"
+                                Click="RemindNow_Click"/>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
 

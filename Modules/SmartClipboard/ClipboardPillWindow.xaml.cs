@@ -85,6 +85,7 @@ namespace RightDock.Modules.SmartClipboard
             _notice.Stop();
             _clip = null;
             SetMode(Mode.Resting, RestWidth, RestHeight);
+            _module.OnPillRested();
         }
 
         internal void ShowTyping(TypingProgress progress)

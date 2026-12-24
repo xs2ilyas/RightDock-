@@ -178,6 +178,8 @@
                                      AcceptsReturn="True" TextWrapping="Wrap"
                                      VerticalContentAlignment="Top"
                                      VerticalScrollBarVisibility="Auto"/>
+                            <TextBlock Style="{StaticResource MdCaption}" Margin="1,5,0,0" TextWrapping="Wrap"
+                                       Text="Write {name} for a blank to fill in each time. {date} and {time} fill themselves in."/>
 
                             <TextBlock Style="{StaticResource MdSectionTitle}" Text="Category"
                                        Margin="1,10,0,6"/>

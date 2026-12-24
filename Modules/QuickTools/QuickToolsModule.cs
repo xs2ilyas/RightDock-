@@ -33,21 +33,15 @@ namespace RightDock.Modules.QuickTools
 
     internal sealed class QuickToolsConfig
     {
-        public bool ScreenBreakEnabled { get; set; }
-
-        public int ScreenBreakMinutes { get; set; } = 30;
-
-        public string LastBreakDate { get; set; } = string.Empty;
-
-        public int BreaksToday { get; set; }
-
         public string BreathPattern { get; set; } = "box";
+
+        /// <summary>Keeps the screen break settings of 2.2 until Focus has taken them over.</summary>
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public Dictionary<string, JsonElement> Other { get; set; }
     }
 
     internal sealed class QuickToolsModule : ProductivityModule
     {
-        private const string ScreenBreakKey = "quicktools:screenbreak";
-
         private static readonly BreathingPattern[] PatternList =
         {
             new BreathingPattern("box", "Box", "4-4-4-4, steady", 4, 4, 4, 4),
@@ -57,7 +51,6 @@ namespace RightDock.Modules.QuickTools
         };
 
         private ModuleContext _context;
-        private NoteStore _notes;
         private BreathingStore _breathing;
         private QuickToolsConfig _config = new QuickToolsConfig();
         private DispatcherTimer _timer;
@@ -74,8 +67,6 @@ namespace RightDock.Modules.QuickTools
         private bool _paused;
         private string _breathStatus = string.Empty;
 
-        private DateTime _nextBreakUtc;
-
         internal event Action Changed;
 
         internal event Action BreathingTick;
@@ -84,7 +75,7 @@ namespace RightDock.Modules.QuickTools
 
         public override string Name => "Quick Tools";
 
-        public override string Description => "Three tools: quick note capture, guided breathing, and screen-break reminders.";
+        public override string Description => "Copy text from anything on the screen, and guided breathing.";
 
         public override string IconKey => "lucide:wrench";
 
@@ -126,64 +117,32 @@ namespace RightDock.Modules.QuickTools
 
         internal double BreathTargetScale => _phaseIndex == 0 || _phaseIndex == 1 ? 1.0 : 0.74;
 
-        internal bool ScreenBreakEnabled => _config.ScreenBreakEnabled;
+        internal string PanelHeadline => "Copy text, breathe";
 
-        internal int ScreenBreakMinutes => _config.ScreenBreakMinutes;
+        internal string PanelDetail => TextShortcut.Length == 0
+            ? "Two small helpers for the working day"
+            : TextShortcut + " copies text from any app";
 
-        internal int BreaksToday
+        /// <summary>The shortcut of the screen text tool, or empty when it is off.</summary>
+        internal string TextShortcut
         {
             get
             {
-                if (_config.LastBreakDate != DateTime.Today.ToString("yyyy-MM-dd"))
-                {
-                    _config.LastBreakDate = DateTime.Today.ToString("yyyy-MM-dd");
-                    _config.BreaksToday = 0;
-                }
-
-                return _config.BreaksToday;
+                ShortcutOption option = ShortcutService.Find(ShortcutService.ScreenTextOptions, _context?.Settings?.ScreenTextShortcut);
+                return option.IsOff ? string.Empty : option.Label;
             }
         }
 
-        internal string NextBreakText
+        /// <summary>Closes the panel, so it is not in the way, and starts the screen text tool.</summary>
+        internal void CopyScreenText()
         {
-            get
-            {
-                if (!_config.ScreenBreakEnabled) return "Off";
-                if (_nextBreakUtc <= DateTime.UtcNow) return "Due now";
-
-                DateTime local = _nextBreakUtc.ToLocalTime();
-                TimeSpan left = _nextBreakUtc - DateTime.UtcNow;
-                if (left.TotalMinutes < 1) return "In less than a minute";
-                return "Next " + local.ToString("HH:mm");
-            }
-        }
-
-        internal string PanelHeadline
-        {
-            get
-            {
-                if (!_config.ScreenBreakEnabled) return "Take a breather";
-                return _nextBreakUtc <= DateTime.UtcNow
-                    ? "Break time"
-                    : "Next break " + _nextBreakUtc.ToLocalTime().ToString("HH:mm");
-            }
-        }
-
-        internal string PanelDetail
-        {
-            get
-            {
-                int breaks = BreaksToday;
-                return breaks == 0
-                    ? "Breathing, screen breaks and a quick note"
-                    : breaks + (breaks == 1 ? " screen break today" : " screen breaks today");
-            }
+            _context?.ClosePopup?.Invoke(Id);
+            _context?.CaptureScreenText?.Invoke();
         }
 
         public override void Initialize(ModuleContext context)
         {
             _context = context;
-            _notes = new NoteStore(context.Database);
             _breathing = new BreathingStore(context.Database);
 
             LoadConfig();
@@ -207,48 +166,12 @@ namespace RightDock.Modules.QuickTools
 
         public override void Activate()
         {
-            ScheduleScreenBreak();
             Changed?.Invoke();
         }
 
         public override void Deactivate()
         {
-            _context?.Scheduler?.Cancel(ScreenBreakKey);
             StopBreathing(true);
-        }
-
-        internal string CaptureNote(string body)
-        {
-            if (string.IsNullOrWhiteSpace(body) || _notes == null) return null;
-
-            string id = _notes.Add(new NoteItem
-            {
-                Body = body.Trim(),
-                Category = "Quick",
-            });
-
-            if (id != null)
-            {
-                _context?.RefreshModule?.Invoke("notes");
-                Changed?.Invoke();
-            }
-
-            return id;
-        }
-
-        internal List<NoteItem> RecentNotes(int limit)
-        {
-            return _notes?.Query(null)?.Take(Math.Max(1, limit)).ToList() ?? new List<NoteItem>();
-        }
-
-        internal int NoteCount()
-        {
-            return _notes?.Query(null)?.Count ?? 0;
-        }
-
-        internal void OpenNotes()
-        {
-            _context?.OpenExpanded?.Invoke("notes");
         }
 
         internal void OpenExpandedView()
@@ -339,35 +262,6 @@ namespace RightDock.Modules.QuickTools
             return _breathing?.Recent(limit) ?? new List<BreathingSessionItem>();
         }
 
-        internal void SetScreenBreakEnabled(bool enabled)
-        {
-            _config.ScreenBreakEnabled = enabled;
-            SaveConfig();
-            ScheduleScreenBreak();
-            Changed?.Invoke();
-        }
-
-        internal void SetScreenBreakMinutes(int minutes)
-        {
-            _config.ScreenBreakMinutes = Math.Max(1, Math.Min(240, minutes));
-            SaveConfig();
-            ScheduleScreenBreak();
-            Changed?.Invoke();
-        }
-
-        internal void ResetScreenBreakTimer()
-        {
-            ScheduleScreenBreak();
-            Changed?.Invoke();
-        }
-
-        internal void FireBreakNow()
-        {
-            ShowBreakNotification();
-            RecordBreak();
-            Changed?.Invoke();
-        }
-
         private void OnBreathTick(object sender, EventArgs e)
         {
             if (!_active || _paused) return;
@@ -441,48 +335,6 @@ namespace RightDock.Modules.QuickTools
             return 0;
         }
 
-        private void ScheduleScreenBreak()
-        {
-            Scheduler scheduler = _context?.Scheduler;
-            if (scheduler == null) return;
-
-            scheduler.Cancel(ScreenBreakKey);
-
-            if (!_config.ScreenBreakEnabled) return;
-
-            TimeSpan interval = TimeSpan.FromMinutes(Math.Max(1, _config.ScreenBreakMinutes));
-            _nextBreakUtc = DateTime.UtcNow.Add(interval);
-
-            scheduler.Schedule(ScreenBreakKey, _nextBreakUtc, () =>
-            {
-                _nextBreakUtc = DateTime.UtcNow.Add(interval);
-                ShowBreakNotification();
-                RecordBreak();
-                Changed?.Invoke();
-            }, interval);
-        }
-
-        private void ShowBreakNotification()
-        {
-            _context?.Notifications?.Show(
-                "Screen break",
-                "Look 20 feet away for 20 seconds, then stand up and stretch.",
-                () => _context?.OpenExpanded?.Invoke(Id));
-        }
-
-        private void RecordBreak()
-        {
-            string today = DateTime.Today.ToString("yyyy-MM-dd");
-            if (_config.LastBreakDate != today)
-            {
-                _config.LastBreakDate = today;
-                _config.BreaksToday = 0;
-            }
-
-            _config.BreaksToday++;
-            SaveConfig();
-        }
-
         private void LoadConfig()
         {
             try
@@ -498,8 +350,6 @@ namespace RightDock.Modules.QuickTools
             {
                 _context?.LogError("Could not load Quick Tools settings; defaults will be used.", ex);
             }
-
-            _config.ScreenBreakMinutes = Math.Max(1, Math.Min(240, _config.ScreenBreakMinutes));
 
             _pattern = PatternList.FirstOrDefault(item =>
                 string.Equals(item.Key, _config.BreathPattern, StringComparison.OrdinalIgnoreCase))

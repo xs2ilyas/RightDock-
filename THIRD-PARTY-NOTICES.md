@@ -26,9 +26,16 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 Feather is distributed under the MIT License, Copyright (c) 2013-2022 Cole Bemis.
 
+## Windows SDK projections for .NET
+
+`Microsoft.Windows.SDK.NET.dll` and `WinRT.Runtime.dll` let RightDock use the text reader that
+is part of Windows. They come from Microsoft's `Microsoft.Windows.SDK.NET.Ref` package, which
+the .NET SDK adds to the build, under the
+[Windows SDK license](https://aka.ms/WinSDKLicenseURL).
+
 ## Microsoft.Data.Sqlite
 
-`Microsoft.Data.Sqlite` 5.0.17 is distributed by the .NET Foundation under the MIT
+`Microsoft.Data.Sqlite` 10.0.16 is distributed by the .NET Foundation under the MIT
 License. SQLite itself is in the public domain. The `e_sqlite3` native library is copied
 into the publish output by NuGet.
 

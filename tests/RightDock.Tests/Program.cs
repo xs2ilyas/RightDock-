@@ -9,7 +9,7 @@ using RightDock.Services;
 
 namespace RightDock.Tests
 {
-    internal static class Program
+    internal static partial class Program
     {
         private static int _passed;
         private static readonly List<string> Failures = new List<string>();
@@ -53,6 +53,7 @@ namespace RightDock.Tests
                 RunScreenFit();
                 RunPreview();
                 RunRingtones(root);
+                RunVersion23(root);
             }
             finally
             {

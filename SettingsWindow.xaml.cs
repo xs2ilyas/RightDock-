@@ -26,6 +26,9 @@ namespace RightDock
         public event Action<string> DockColorChanged;
         public event Action DockWidthChanged;
 
+        /// <summary>The dock belongs on another side or monitor now.</summary>
+        public event Action DockPlaceChanged;
+
         /// <summary>Dock background presets; the first (null) is the built-in navy gradient.</summary>
         private static readonly (string Hex, string Name)[] DockPresets =
         {
@@ -86,6 +89,8 @@ namespace RightDock
             BuildSoundPickers();
             BuildIconSizePicker();
             BuildDockWidthPicker();
+            BuildPlacePicker();
+            BuildShortcutPickers();
             RebuildModulesPage();
             SelectTab(0);
 
@@ -112,6 +117,13 @@ namespace RightDock
             NotificationsToggle.Unchecked += NotificationsToggled;
             StartupToggle.Checked += StartupToggled;
             StartupToggle.Unchecked += StartupToggled;
+
+            AutoBackupToggle.IsChecked = _settings.AutoBackupEnabled;
+            AutoBackupToggle.Checked += AutoBackupToggled;
+            AutoBackupToggle.Unchecked += AutoBackupToggled;
+            _services.BackupRan += OnBackupRan;
+            Closed += (_, __) => _services.BackupRan -= OnBackupRan;
+            RefreshAutoBackup();
 
             KeyDown += (_, e) =>
             {
@@ -203,6 +215,106 @@ namespace RightDock
             _settings.DockWidth = width;
             SettingsStore.Save(_settings);
             DockWidthChanged?.Invoke();
+        }
+
+        // ---- Side, monitor and shortcuts ---------------------------------------------------
+
+        private List<ScreenFit.Screen> _screens;
+
+        private void BuildPlacePicker()
+        {
+            ShowSide();
+            FillScreens();
+            ScreenCombo.SelectionChanged += ScreenChanged;
+
+            // A monitor can come or go while this window is open.
+            SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+            Closed += (_, __) => SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+        }
+
+        private void OnDisplayChanged(object sender, EventArgs e)
+        {
+            Dispatcher.BeginInvoke(new Action(FillScreens));
+        }
+
+        private void FillScreens()
+        {
+            _screens = ScreenFit.Screens();
+            int chosen = _screens.FindIndex(screen => DockPlace.Same(screen.Device, _settings.DockMonitor));
+
+            ScreenCombo.SelectionChanged -= ScreenChanged;
+            ScreenCombo.Items.Clear();
+            for (int i = 0; i < _screens.Count; i++) ScreenCombo.Items.Add(DockPlace.Describe(_screens, i));
+            ScreenCombo.SelectedIndex = Math.Max(0, chosen);
+            ScreenCombo.IsEnabled = _screens.Count > 1;
+            ScreenCombo.SelectionChanged += ScreenChanged;
+
+            ScreenHint.Text = _settings.DockMonitor != null && chosen < 0
+                ? "The screen you chose is not connected. The dock goes back to it when it is."
+                : _screens.Count > 1 ? string.Empty : "Connect another screen to choose between them.";
+            ScreenHint.Visibility = ScreenHint.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void ScreenChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (ScreenCombo.SelectedIndex < 0) return;
+
+            // The main one is remembered as "main", whichever monitor that is later.
+            ScreenFit.Screen screen = _screens[ScreenCombo.SelectedIndex];
+            _settings.DockMonitor = screen.IsMain ? null : screen.Device;
+            SettingsStore.Save(_settings);
+            FillScreens();
+            DockPlaceChanged?.Invoke();
+        }
+
+        private void Side_Click(object sender, RoutedEventArgs e)
+        {
+            string side = ReferenceEquals(sender, SideLeftChip) ? DockPlace.Left : DockPlace.Right;
+            bool changed = side != _settings.DockSide;
+            _settings.DockSide = side;
+            ShowSide();
+            if (!changed) return;
+
+            SettingsStore.Save(_settings);
+            DockPlaceChanged?.Invoke();
+        }
+
+        private void ShowSide()
+        {
+            bool left = _settings.DockSide == DockPlace.Left;
+            SideLeftChip.IsChecked = left;
+            SideRightChip.IsChecked = !left;
+            HiddenHint.Text = "While hidden, the dock gives its space back, so maximized windows use the full width. Move the mouse to the "
+                + (left ? "left" : "right") + " edge of the screen to bring it back.";
+        }
+
+        private void BuildShortcutPickers()
+        {
+            FillShortcuts(QuickAddCombo, ShortcutService.QuickAddOptions, _settings.QuickAddShortcut,
+                key => _settings.QuickAddShortcut = key);
+            FillShortcuts(ScreenTextCombo, ShortcutService.ScreenTextOptions, _settings.ScreenTextShortcut,
+                key => _settings.ScreenTextShortcut = key);
+            ShowTakenShortcuts();
+        }
+
+        private void FillShortcuts(ComboBox combo, ShortcutOption[] options, string current, Action<string> choose)
+        {
+            foreach (ShortcutOption option in options) combo.Items.Add(option.Label);
+            combo.SelectedIndex = Array.IndexOf(options, ShortcutService.Find(options, current));
+            combo.SelectionChanged += (_, __) =>
+            {
+                if (combo.SelectedIndex < 0) return;
+                choose(options[combo.SelectedIndex].Key);
+                SettingsStore.Save(_settings);
+                _services.ApplyShortcuts();
+                ShowTakenShortcuts();
+            };
+        }
+
+        private void ShowTakenShortcuts()
+        {
+            QuickAddTaken.Visibility = _services.Shortcuts.IsTaken(ShortcutService.QuickAdd) ? Visibility.Visible : Visibility.Collapsed;
+            ScreenTextTaken.Visibility = _services.Shortcuts.IsTaken(ShortcutService.ScreenText) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // ---- Pill and focus message --------------------------------------------------------
@@ -1114,6 +1226,98 @@ namespace RightDock
             catch (Exception ex)
             {
                 SetStatus(DataStatusText, "Could not open the data folder: " + ex.Message, false);
+            }
+        }
+
+        private string BackupFolder => _settings.AutoBackupFolder ?? DataBackupService.BackupsFolder;
+
+        private void RefreshAutoBackup(AutoBackupResult result = null)
+        {
+            AutoBackupPanel.Visibility = _settings.AutoBackupEnabled ? Visibility.Visible : Visibility.Collapsed;
+
+            bool own = _settings.AutoBackupFolder == null;
+            AutoBackupFolderText.Text = own ? "Saved in RightDock's own folder on this computer." : "Saved in " + _settings.AutoBackupFolder;
+            ResetBackupFolderButton.Visibility = own ? Visibility.Collapsed : Visibility.Visible;
+            AutoBackupHint.Visibility = own ? Visibility.Visible : Visibility.Collapsed;
+
+            if (result?.Error != null)
+            {
+                SetStatus(AutoBackupLastText, "The last backup failed: " + result.Error, false);
+                return;
+            }
+
+            List<string> files = AutoBackup.List(BackupFolder);
+            List<string> rescued = own || files.Count > 0 && AutoBackup.DateOf(files[0]) == DateTime.Today
+                ? new List<string>()
+                : AutoBackup.List(DataBackupService.BackupsFolder);
+            if (rescued.Count > 0 && AutoBackup.DateOf(rescued[0]) == DateTime.Today && !Directory.Exists(BackupFolder))
+            {
+                SetStatus(AutoBackupLastText,
+                    "This folder could not be opened, so today's backup went to RightDock's own folder.", false);
+                return;
+            }
+
+            AutoBackupLastText.ClearValue(TextBlock.ForegroundProperty);
+            AutoBackupLastText.Visibility = Visibility.Visible;
+            if (files.Count == 0)
+            {
+                AutoBackupLastText.Text = "No backup here yet. The first one is made within a minute.";
+                return;
+            }
+
+            AutoBackupLastText.Text = "Last backup: " + ModuleUtil.FormatHistoryTime(File.GetLastWriteTimeUtc(files[0]))
+                + ". " + files.Count + (files.Count == 1 ? " backup" : " backups") + " kept.";
+        }
+
+        private void OnBackupRan(AutoBackupResult result)
+        {
+            RefreshAutoBackup(result);
+        }
+
+        private void AutoBackupToggled(object sender, RoutedEventArgs e)
+        {
+            if (_loading) return;
+            _settings.AutoBackupEnabled = AutoBackupToggle.IsChecked == true;
+            SettingsStore.Save(_settings);
+            _services.ScheduleBackups();
+            RefreshAutoBackup();
+        }
+
+        private void ChooseBackupFolder_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFolderDialog
+            {
+                Title = "Choose where RightDock saves its daily backups",
+                InitialDirectory = Directory.Exists(BackupFolder) ? BackupFolder : null,
+            };
+            if (dialog.ShowDialog(this) == true) SetBackupFolder(dialog.FolderName);
+        }
+
+        private void ResetBackupFolder_Click(object sender, RoutedEventArgs e)
+        {
+            SetBackupFolder(null);
+        }
+
+        private void SetBackupFolder(string folder)
+        {
+            _settings.AutoBackupFolder = folder;
+            SettingsStore.Save(_settings);
+            RefreshAutoBackup();
+
+            // The first backup goes there right away, so a folder that does not work shows now.
+            _services.RunBackup();
+        }
+
+        private void OpenBackupFolder_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_settings.AutoBackupFolder == null) Directory.CreateDirectory(BackupFolder);
+                Process.Start(new ProcessStartInfo("explorer.exe", "\"" + BackupFolder + "\"") { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                SetStatus(AutoBackupLastText, "Could not open the folder: " + ex.Message, false);
             }
         }
 

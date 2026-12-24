@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using RightDock.Services;
 
 namespace RightDock
 {
@@ -9,6 +10,7 @@ namespace RightDock
         private readonly IntPtr _hwnd;
         private readonly int _callbackMessage;
         private bool _registered;
+        private int _edge = NativeMethods.ABE_RIGHT;
 
         public AppBarDock(IntPtr hwnd, int callbackMessage)
         {
@@ -23,12 +25,14 @@ namespace RightDock
 
         public NativeMethods.RECT ReservedRect { get; private set; }
 
-        public NativeMethods.RECT MonitorRect { get; private set; }
-
         public long LastReserveTicks { get; private set; }
 
-        public bool Reserve(double dpiScale)
+        /// <summary>Asks Windows for a strip at one side of the monitor, which other windows then keep free.</summary>
+        public bool Reserve(ScreenFit.Area area, bool left)
         {
+            if (area.Handle == IntPtr.Zero) return false;
+
+            _edge = left ? NativeMethods.ABE_LEFT : NativeMethods.ABE_RIGHT;
             var data = CreateData();
             if (!_registered)
             {
@@ -36,24 +40,13 @@ namespace RightDock
                 _registered = true;
             }
 
-            IntPtr hMonitor = NativeMethods.MonitorFromPoint(
-                new NativeMethods.POINT { X = 0, Y = 0 }, NativeMethods.MONITOR_DEFAULTTONEAREST);
-
-            var monitor = new NativeMethods.MONITORINFO
-            {
-                cbSize = Marshal.SizeOf<NativeMethods.MONITORINFO>(),
-            };
-            if (!NativeMethods.GetMonitorInfo(hMonitor, ref monitor)) return false;
-
             var proposed = CreateData();
-            proposed.rc = monitor.rcMonitor;
+            proposed.rc = area.Monitor;
             NativeMethods.SHAppBarMessage(NativeMethods.ABM_QUERYPOS, ref proposed);
 
-            int width = (int)Math.Round(Width * dpiScale);
-            proposed.rc.Left = proposed.rc.Right - width;
+            proposed.rc = DockPlace.Strip(proposed.rc, (int)Math.Round(Width * area.Scale), left);
             NativeMethods.SHAppBarMessage(NativeMethods.ABM_SETPOS, ref proposed);
 
-            MonitorRect = monitor.rcMonitor;
             ReservedRect = proposed.rc;
             LastReserveTicks = Stopwatch.GetTimestamp();
             return true;
@@ -75,7 +68,7 @@ namespace RightDock
                 cbSize = Marshal.SizeOf<NativeMethods.APPBARDATA>(),
                 hWnd = _hwnd,
                 uCallbackMessage = _callbackMessage,
-                uEdge = NativeMethods.ABE_RIGHT,
+                uEdge = _edge,
             };
         }
     }

@@ -1,0 +1,27 @@
+<Window x:Class="RightDock.Modules.ScreenText.ScreenSelectWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Copy text from the screen"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+        WindowStartupLocation="Manual" Background="#05070C" Cursor="Cross"
+        FontFamily="{StaticResource Rd.Font}" Foreground="{StaticResource Rd.Text}"
+        TextOptions.TextFormattingMode="Display"
+        AutomationProperties.AutomationId="ScreenSelectWindow">
+    <Grid x:Name="Root" MouseLeftButtonDown="Root_MouseLeftButtonDown" MouseMove="Root_MouseMove"
+          MouseLeftButtonUp="Root_MouseLeftButtonUp" MouseRightButtonUp="Root_MouseRightButtonUp">
+        <Image x:Name="Shot" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+        <Path x:Name="Shade" Fill="#8F05070C" IsHitTestVisible="False"/>
+        <Rectangle x:Name="Frame" Stroke="{DynamicResource Rd.Accent}" StrokeThickness="2" RadiusX="3" RadiusY="3"
+                   HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed" IsHitTestVisible="False"/>
+
+        <Border x:Name="Tip" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,48,0,0"
+                CornerRadius="16" Padding="22,14" Background="{DynamicResource Rd.Accent}" IsHitTestVisible="False">
+            <StackPanel>
+                <TextBlock Text="Drag over the text you want" FontFamily="{StaticResource Rd.FontDisplay}" FontSize="19"
+                           FontWeight="Bold" Foreground="{DynamicResource Rd.OnAccent}" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="TipDetail" Text="Pictures, videos and PDFs work too. Esc cancels." FontSize="12.5"
+                           Margin="0,3,0,0" Foreground="{DynamicResource Rd.OnAccent}" HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
