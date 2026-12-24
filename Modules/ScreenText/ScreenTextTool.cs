@@ -53,7 +53,7 @@ namespace RightDock.Modules.ScreenText
                 foreach (System.Windows.Forms.Screen screen in System.Windows.Forms.Screen.AllScreens) Open(screen.Bounds);
 
                 ScreenSelectWindow under = _windows.FirstOrDefault(window => window.IsMouseOver) ?? _windows.FirstOrDefault();
-                under?.Activate();
+                under?.TakeKeyboard();
             }
             catch (Exception ex)
             {

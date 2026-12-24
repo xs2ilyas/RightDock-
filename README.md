@@ -1,21 +1,22 @@
 # Right Dock
 
-**Version 2.4.0** · Windows 10 (1809+) and Windows 11 · .NET 10 · free, local-only, no account
+**Version 2.5.0** · Windows 10 (1809+) and Windows 11 · .NET 10 · free, local-only, no account
 
 Right Dock is a slim dock for the right or left edge of your screen. It keeps your apps and eight
 productivity modules one click away, reserves its own strip of the desktop so windows never
 cover it, and slides out of the way with auto-hide. Everything is stored on your PC.
 
-## What's new in 2.4.0
+## What's new in 2.5.0
 
-- **Module colors** — give every module its own color, or paint them all in one
-  (**Settings → Appearance → Module colors**). Choose from 11 colors or any custom one; open
-  windows change at once.
-- **Calmer clipboard pill** — **Type** and **Copy** are wide, flat buttons at the top of the
-  card, in greys close to the pill itself, with the copied text below them.
+- **Trace on the clipboard pill** — a third button beside **Type** and **Copy**. One second
+  after you click it, drag a box over anything on the screen to copy the text in it, the same
+  as **Ctrl + Alt + T**.
+- **Shorter pill** — the open pill shows at most two lines of the copied text. **Type** and
+  **Copy** always use all of it.
 
-New in 2.3.0: Quick add, copying text from the screen, focus time per task, blanks in prompts
-and snippets, your own dock order, side and screen, and a daily automatic backup.
+New in 2.4.0: a color for every module or one for all, and a calmer clipboard pill. New in
+2.3.0: Quick add, copying text from the screen, focus time per task, blanks in prompts and
+snippets, your own dock order, side and screen, and a daily automatic backup.
 
 The full history is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -59,10 +60,10 @@ Close Right Dock first, then:
 powershell -ExecutionPolicy Bypass -File tools\publish.ps1
 ```
 
-This writes a ready-to-run `publish\` folder and `dist\RightDock-2.4.0-win-x64.zip`.
+This writes a ready-to-run `publish\` folder and `dist\RightDock-2.5.0-win-x64.zip`.
 
 - Add `-SelfContained` to bundle .NET, so the target PC needs nothing installed.
-- Add `-Installer` to also build `dist\RightDock-2.4.0-setup.exe` (needs the free
+- Add `-Installer` to also build `dist\RightDock-2.5.0-setup.exe` (needs the free
   [Inno Setup 6](https://jrsoftware.org/isinfo.php)).
 
 Without `-SelfContained`, the PC that runs it needs the free
@@ -126,6 +127,8 @@ Press **Ctrl + Alt + A**, or right-click the tray icon and choose **Quick add**.
   of every window, full-screen ones included.
 - Click into the app you want to type in, then click the pill and **Type**. The pill never
   takes the keyboard, so your cursor stays where it was. **Esc** stops the typing.
+- **Trace** closes the pill and, one second later, lets you drag a box over the text to copy.
+  Use that second to bring up what you want to read. The text then opens in the pill.
 - **Smart Clipboard → Settings → Typing** has the speed, how many mistakes to make (or none),
   the rhythm and the pauses. **Try it** plays a sample with your settings. Every mistake is
   corrected, so the finished text always matches the original.

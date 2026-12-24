@@ -25,6 +25,7 @@ namespace RightDock.Modules.SmartClipboard
         private SmartClipboardConfig _config = new SmartClipboardConfig();
         private ClipboardPillWindow _pill;
         private DispatcherTimer _pillTimer;
+        private DispatcherTimer _traceTimer;
 
         private bool _active;
         private string _requestedTab;
@@ -78,6 +79,13 @@ namespace RightDock.Modules.SmartClipboard
                 ApplyPillSetting();
             };
 
+            _traceTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _traceTimer.Tick += (_, __) =>
+            {
+                _traceTimer.Stop();
+                _context?.CaptureScreenText?.Invoke();
+            };
+
             LoadConfig();
         }
 
@@ -107,6 +115,7 @@ namespace RightDock.Modules.SmartClipboard
             _active = false;
 
             _typing?.Stop("Right Dock closed the typing job.");
+            _traceTimer?.Stop();
             ClosePill();
 
             _hook?.Stop();
@@ -588,6 +597,17 @@ namespace RightDock.Modules.SmartClipboard
             if (_pill == null) return;
             if (hidden) _pill.Hide();
             else _pill.Show();
+        }
+
+        /// <summary>
+        /// Trace on the pill: closes the card, and a second later does the same as the shortcut
+        /// for copying text from the screen.
+        /// </summary>
+        internal void TraceScreen()
+        {
+            _traceTimer.Stop();
+            _traceTimer.Start();
+            _pill?.Rest();
         }
 
         /// <summary>Text read from the screen: copied, kept in the history and shown in the pill.</summary>

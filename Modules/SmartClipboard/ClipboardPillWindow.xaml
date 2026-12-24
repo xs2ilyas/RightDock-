@@ -68,7 +68,9 @@
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="6"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="6"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
@@ -76,13 +78,18 @@
                                     ToolTip="Type it where your cursor is" AutomationProperties.AutomationId="PillType"/>
                             <Button x:Name="CopyButton" Grid.Column="2" Style="{StaticResource CardButton}" Content="Copy"
                                     Click="Copy_Click" AutomationProperties.AutomationId="PillCopy"/>
-                            <Button Grid.Column="3" Style="{StaticResource MdIconButton}" Width="26" Height="24" Margin="6,0,0,0"
+                            <Button x:Name="TraceButton" Grid.Column="4" Style="{StaticResource CardButton}" Content="Trace"
+                                    Click="Trace_Click" ToolTip="Copy text from anywhere on the screen"
+                                    AutomationProperties.AutomationId="PillTrace"/>
+                            <Button Grid.Column="5" Style="{StaticResource MdIconButton}" Width="26" Height="24" Margin="6,0,0,0"
                                     Foreground="{StaticResource Rd.TextMuted}" Click="Close_Click"
                                     ToolTip="Close" AutomationProperties.Name="Close the clipboard pill">
                                 <TextBlock Text="&#xE70D;" FontFamily="{StaticResource Rd.Icons}" FontSize="11"/>
                             </Button>
                         </Grid>
-                        <TextBlock x:Name="ClipText" Grid.Row="1" FontSize="13" TextWrapping="Wrap" MaxHeight="72" Margin="4,11,4,0"
+                        <!-- Two lines at most; Type and Copy always take the whole text. -->
+                        <TextBlock x:Name="ClipText" Grid.Row="1" FontSize="13" TextWrapping="Wrap" Margin="4,11,4,0"
+                                   LineHeight="18" LineStackingStrategy="BlockLineHeight" MaxHeight="36"
                                    TextTrimming="CharacterEllipsis" Foreground="{StaticResource CardText}"
                                    AutomationProperties.AutomationId="PillText"/>
                         <TextBlock x:Name="ClipMeta" Grid.Row="2" Style="{StaticResource MdCaption}" Margin="4,4,4,0"/>

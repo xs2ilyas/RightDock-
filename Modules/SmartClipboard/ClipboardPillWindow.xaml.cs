@@ -204,6 +204,11 @@ namespace RightDock.Modules.SmartClipboard
             Report(_module.CopyText(_clip?.Content, out string error), "Copied. Paste it anywhere.", error);
         }
 
+        private void Trace_Click(object sender, RoutedEventArgs e)
+        {
+            _module.TraceScreen();
+        }
+
         /// <summary>Says how it went; after a success the card closes by itself.</summary>
         private void Report(bool success, string done, string error)
         {

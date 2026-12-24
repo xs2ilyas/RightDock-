@@ -51,6 +51,23 @@ namespace RightDock.Modules.ScreenText
             Cover();
         }
 
+        /// <summary>
+        /// Makes Esc work here at once. Windows only lets the program that was used last come to
+        /// the front, and after Trace on the pill the app underneath may count as that one. A mouse
+        /// message that moves nothing makes it this program again.
+        /// </summary>
+        internal void TakeKeyboard()
+        {
+            Activate();
+            IntPtr handle = new WindowInteropHelper(this).Handle;
+            if (NativeMethods.GetForegroundWindow() == handle) return;
+
+            var nothing = new[] { new NativeMethods.INPUT { type = NativeMethods.INPUT_MOUSE } };
+            NativeMethods.SendInput(1, nothing, System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.INPUT>());
+            NativeMethods.SetForegroundWindow(handle);
+            Activate();
+        }
+
         private void Cover()
         {
             NativeMethods.SetWindowPos(new WindowInteropHelper(this).Handle, NativeMethods.HWND_TOPMOST,

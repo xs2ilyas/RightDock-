@@ -14,6 +14,20 @@ picker, settings popup) predate this file; see the git history.
 
 ---
 
+## [2.5.0] — 2026-12-24 — Trace on the pill
+
+### Added
+- **Trace** on the pill's card, beside Type and Copy: closes the card and, one second later,
+  starts copying text from the screen, the same as Ctrl + Alt + T.
+
+### Changed
+- The pill's card shows at most two lines of the copied text. Type and Copy still use the
+  whole text, and the history keeps it as it was copied.
+- The screen for drawing the box takes the keyboard when another app is in front, so Esc
+  cancels it right away.
+
+---
+
 ## [2.4.0] — 2026-12-24 — Module colors, a calmer pill
 
 ### Added
