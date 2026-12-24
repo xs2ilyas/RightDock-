@@ -50,8 +50,8 @@
         <Style x:Key="PillButton" TargetType="Button">
             <Setter Property="Width" Value="132"/>
             <Setter Property="Height" Value="50"/>
-            <Setter Property="Background" Value="{StaticResource Rd.Accent}"/>
-            <Setter Property="Foreground" Value="{StaticResource Rd.OnAccent}"/>
+            <Setter Property="Background" Value="{DynamicResource Rd.Accent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Rd.OnAccent}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Template">
@@ -94,14 +94,14 @@
                                 <Setter TargetName="Bg" Property="Background" Value="{StaticResource Rd.Hover}"/>
                             </Trigger>
                             <Trigger Property="Tag" Value="on">
-                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource Rd.AccentSoft}"/>
-                                <Setter TargetName="Bg" Property="BorderBrush" Value="#661FD8A0"/>
-                                <Setter Property="Foreground" Value="{StaticResource Rd.Accent}"/>
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Rd.AccentSoft}"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Rd.AccentLine}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Rd.Accent}"/>
                             </Trigger>
                             <Trigger Property="Tag" Value="outline">
                                 <Setter TargetName="Bg" Property="Background" Value="{StaticResource Rd.Control}"/>
                                 <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource Rd.BorderStrong}"/>
-                                <Setter Property="Foreground" Value="{StaticResource Rd.Accent}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Rd.Accent}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -131,8 +131,8 @@
                                 <Setter Property="Foreground" Value="{StaticResource Rd.Text}"/>
                             </Trigger>
                             <Trigger Property="Tag" Value="on">
-                                <Setter TargetName="Bg" Property="Fill" Value="{StaticResource Rd.AccentSoft}"/>
-                                <Setter Property="Foreground" Value="{StaticResource Rd.Accent}"/>
+                                <Setter TargetName="Bg" Property="Fill" Value="{DynamicResource Rd.AccentSoft}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Rd.Accent}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -185,9 +185,9 @@
                                 <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource Rd.BorderStrong}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource Rd.AccentSoft}"/>
-                                <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource Rd.Accent}"/>
-                                <Setter Property="Foreground" Value="{StaticResource Rd.Accent}"/>
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Rd.AccentSoft}"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Rd.Accent}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Rd.Accent}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -315,8 +315,8 @@
                     <Button x:Name="PreviewButton" Grid.Column="3" Style="{StaticResource HeaderButton}" Tag="outline"
                             Width="36" Height="36" Margin="6,0,0,0" Click="Preview_Click"
                             ToolTip="Play the ringtone" AutomationProperties.Name="Play ringtone">
-                        <Path Data="M0,0 L9,5.5 L0,11 Z" Fill="{StaticResource Rd.Accent}" Margin="2,0,0,0"
-                              StrokeLineJoin="Round" Stroke="{StaticResource Rd.Accent}" StrokeThickness="1.4"/>
+                        <Path Data="M0,0 L9,5.5 L0,11 Z" Fill="{DynamicResource Rd.Accent}" Margin="2,0,0,0"
+                              StrokeLineJoin="Round" Stroke="{DynamicResource Rd.Accent}" StrokeThickness="1.4"/>
                     </Button>
                 </Grid>
                 <TextBlock Text="Rings three times when a focus session or break ends."
@@ -541,7 +541,7 @@
                 <!-- Ring -->
                 <Grid Grid.Row="1" Width="226" Height="226" Margin="0,20,0,0" HorizontalAlignment="Center">
                     <focus:ProgressRing x:Name="Ring" Thickness="13" Value="1"
-                                        TrackBrush="#222A36" RingBrush="{StaticResource Rd.Accent}"/>
+                                        TrackBrush="#222A36" RingBrush="{DynamicResource Rd.Accent}"/>
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                         <TextBlock x:Name="PhaseText" Text="Focus" FontSize="13.5" HorizontalAlignment="Center"
                                    Foreground="{StaticResource Rd.TextSecondary}"
@@ -581,12 +581,12 @@
                             Click="Play_Click" AutomationProperties.Name="Start timer"
                             AutomationProperties.AutomationId="FocusPlayButton">
                         <Grid>
-                            <Path x:Name="PlayIcon" Data="M0,0 L13,7.5 L0,15 Z" Fill="{StaticResource Rd.OnAccent}"
-                                  Stroke="{StaticResource Rd.OnAccent}" StrokeThickness="2" StrokeLineJoin="Round"
+                            <Path x:Name="PlayIcon" Data="M0,0 L13,7.5 L0,15 Z" Fill="{DynamicResource Rd.OnAccent}"
+                                  Stroke="{DynamicResource Rd.OnAccent}" StrokeThickness="2" StrokeLineJoin="Round"
                                   Margin="3,0,0,0"/>
                             <StackPanel x:Name="PauseIcon" Orientation="Horizontal" Visibility="Collapsed">
-                                <Border Width="5" Height="16" CornerRadius="1.5" Background="{StaticResource Rd.OnAccent}"/>
-                                <Border Width="5" Height="16" CornerRadius="1.5" Background="{StaticResource Rd.OnAccent}"
+                                <Border Width="5" Height="16" CornerRadius="1.5" Background="{DynamicResource Rd.OnAccent}"/>
+                                <Border Width="5" Height="16" CornerRadius="1.5" Background="{DynamicResource Rd.OnAccent}"
                                         Margin="5,0,0,0"/>
                             </StackPanel>
                         </Grid>
@@ -636,7 +636,7 @@
                         AutomationProperties.Name="Start timer">
                     <Grid>
                         <focus:ProgressRing x:Name="CompactRing" Thickness="2.4" Value="1" Margin="1"
-                                            TrackBrush="#2A3443" RingBrush="{StaticResource Rd.Accent}"/>
+                                            TrackBrush="#2A3443" RingBrush="{DynamicResource Rd.Accent}"/>
                         <Path x:Name="CompactPlayIcon" Data="M0,0 L7,4.25 L0,8.5 Z" Fill="{StaticResource Rd.Text}"
                               Stroke="{StaticResource Rd.Text}" StrokeThickness="1.2" StrokeLineJoin="Round"
                               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,0,0"/>

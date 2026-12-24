@@ -12,6 +12,39 @@
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         AutomationProperties.AutomationId="ClipboardPill">
 
+    <Window.Resources>
+        <!-- The open card stays quiet: grey text, and buttons a little lighter than the pill. -->
+        <SolidColorBrush x:Key="CardText" Color="#A9B1BE"/>
+        <Style x:Key="CardButton" TargetType="Button">
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Background" Value="#242B37"/>
+            <Setter Property="Foreground" Value="{StaticResource CardText}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#2E3745"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Background" Value="#1E2530"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
     <!-- The window never changes size; only the shell in it grows and shrinks. Its empty parts
          are fully transparent, so clicks there reach the app underneath. -->
     <Grid VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,8">
@@ -26,33 +59,33 @@
                 <!-- Open: the last copied text -->
                 <Grid x:Name="CardPane" Width="378" HorizontalAlignment="Center" VerticalAlignment="Bottom"
                       Visibility="Collapsed">
-                    <Grid Margin="16,14,14,12">
+                    <Grid Margin="12,11,12,13">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TextBlock x:Name="ClipText" FontSize="13" TextWrapping="Wrap" MaxHeight="72"
-                                   TextTrimming="CharacterEllipsis" Foreground="{StaticResource Rd.Text}"
-                                   AutomationProperties.AutomationId="PillText"/>
-                        <TextBlock x:Name="ClipMeta" Grid.Row="1" Style="{StaticResource MdCaption}" Margin="0,4,0,0"/>
-                        <Grid Grid.Row="2" Margin="0,11,0,0">
-                            <StackPanel Orientation="Horizontal">
-                                <Button x:Name="TypeButton" Style="{StaticResource MdPrimaryButton}" Content="Type"
-                                        Padding="18,7" Click="Type_Click" ToolTip="Type it where your cursor is"
-                                        AutomationProperties.AutomationId="PillType"/>
-                                <Button x:Name="CopyButton" Style="{StaticResource MdSoftButton}" Content="Copy"
-                                        Padding="15,7" Margin="8,0,0,0" Click="Copy_Click"
-                                        AutomationProperties.AutomationId="PillCopy"/>
-                                <Button x:Name="SaveButton" Style="{StaticResource MdSoftButton}" Content="Save as snippet"
-                                        Padding="15,7" Margin="8,0,0,0" Click="Save_Click"
-                                        AutomationProperties.AutomationId="PillSave"/>
-                            </StackPanel>
-                            <Button Style="{StaticResource MdIconButton}" HorizontalAlignment="Right" Click="Close_Click"
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="TypeButton" Style="{StaticResource CardButton}" Content="Type" Click="Type_Click"
+                                    ToolTip="Type it where your cursor is" AutomationProperties.AutomationId="PillType"/>
+                            <Button x:Name="CopyButton" Grid.Column="2" Style="{StaticResource CardButton}" Content="Copy"
+                                    Click="Copy_Click" AutomationProperties.AutomationId="PillCopy"/>
+                            <Button Grid.Column="3" Style="{StaticResource MdIconButton}" Width="26" Height="24" Margin="6,0,0,0"
+                                    Foreground="{StaticResource Rd.TextMuted}" Click="Close_Click"
                                     ToolTip="Close" AutomationProperties.Name="Close the clipboard pill">
-                                <TextBlock Text="&#xE70D;" FontFamily="{StaticResource Rd.Icons}" FontSize="12"/>
+                                <TextBlock Text="&#xE70D;" FontFamily="{StaticResource Rd.Icons}" FontSize="11"/>
                             </Button>
                         </Grid>
+                        <TextBlock x:Name="ClipText" Grid.Row="1" FontSize="13" TextWrapping="Wrap" MaxHeight="72" Margin="4,11,4,0"
+                                   TextTrimming="CharacterEllipsis" Foreground="{StaticResource CardText}"
+                                   AutomationProperties.AutomationId="PillText"/>
+                        <TextBlock x:Name="ClipMeta" Grid.Row="2" Style="{StaticResource MdCaption}" Margin="4,4,4,0"/>
                     </Grid>
                 </Grid>
 

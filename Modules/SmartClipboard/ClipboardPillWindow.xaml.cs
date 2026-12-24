@@ -43,10 +43,11 @@ namespace RightDock.Modules.SmartClipboard
         internal ClipboardPillWindow(SmartClipboardModule module)
         {
             InitializeComponent();
-            ModuleAccent.Clipboard.ApplyTo(Resources);
+            Paint();
 
             _module = module;
             _module.Changed += OnClipboardChanged;
+            ModuleAccent.Changed += Paint;
 
             // Nothing tells a window without focus that the person clicked elsewhere, or that
             // another window now covers it, so a light timer looks.
@@ -67,8 +68,14 @@ namespace RightDock.Modules.SmartClipboard
                 _watch.Stop();
                 _notice.Stop();
                 _module.Changed -= OnClipboardChanged;
+                ModuleAccent.Changed -= Paint;
                 Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
             };
+        }
+
+        private void Paint()
+        {
+            ModuleAccent.Clipboard.ApplyTo(Resources);
         }
 
         internal void Present()
@@ -154,7 +161,6 @@ namespace RightDock.Modules.SmartClipboard
             SetMeta(has ? ClipDetails(_clip) : string.Empty, false);
             TypeButton.IsEnabled = has;
             CopyButton.IsEnabled = has;
-            SaveButton.IsEnabled = has;
 
             // Collapsed content has no size to measure.
             CardPane.Visibility = Visibility.Visible;
@@ -198,18 +204,11 @@ namespace RightDock.Modules.SmartClipboard
             Report(_module.CopyText(_clip?.Content, out string error), "Copied. Paste it anywhere.", error);
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
-        {
-            // The notice starts first: saving raises Changed, which would refresh the card.
-            _notice.Start();
-            Report(_module.SaveHistoryAsSnippet(_clip, out string error) != null, "Saved to Snippets.", error);
-        }
-
         /// <summary>Says how it went; after a success the card closes by itself.</summary>
         private void Report(bool success, string done, string error)
         {
             SetMeta(success ? done : error, !success);
-            if (success) ClipMeta.SetResourceReference(TextBlock.ForegroundProperty, PanelUi.AccentKey);
+            if (success) ClipMeta.Foreground = Palette.TextSecondary;
 
             _notice.Stop();
             if (success) _notice.Start();

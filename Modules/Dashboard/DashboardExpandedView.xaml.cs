@@ -36,12 +36,14 @@ namespace RightDock.Modules.Dashboard
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             _module.Changed += Refresh;
+            ModuleAccent.Changed += Refresh;
             _module.Refresh();
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
             _module.Changed -= Refresh;
+            ModuleAccent.Changed -= Refresh;
         }
 
         private void Refresh()

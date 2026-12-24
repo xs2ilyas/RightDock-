@@ -86,6 +86,7 @@ namespace RightDock
 
             BuildSwatches();
             BuildDockSwatches();
+            BuildModuleColors();
             BuildSoundPickers();
             BuildIconSizePicker();
             BuildDockWidthPicker();
@@ -418,19 +419,7 @@ namespace RightDock
 
         private void PickDockColor()
         {
-            Color current = ParseColor(_settings.DockColor, DefaultDockSwatch);
-            using (var dialog = new System.Windows.Forms.ColorDialog
-            {
-                FullOpen = true,
-                Color = System.Drawing.Color.FromArgb(current.R, current.G, current.B),
-            })
-            {
-                var owner = new Win32Window(new WindowInteropHelper(this).Handle);
-                if (dialog.ShowDialog(owner) == System.Windows.Forms.DialogResult.OK)
-                {
-                    ApplyDockColor(ToHex(Color.FromRgb(dialog.Color.R, dialog.Color.G, dialog.Color.B)));
-                }
-            }
+            PickColor(ParseColor(_settings.DockColor, DefaultDockSwatch), color => ApplyDockColor(ToHex(color)));
         }
 
         private static string IconSizeLabel(int size)
@@ -721,6 +710,7 @@ namespace RightDock
             {
                 Style = (Style)FindResource("LinkButton"),
                 Content = expanded ? "Hide icon options" : "Customize icon…",
+                Margin = new Thickness(0, 0, 12, 0),
             };
 
             customize.Click += (_, __) =>
@@ -730,6 +720,14 @@ namespace RightDock
             };
 
             links.Children.Add(customize);
+
+            var panelColor = new Button
+            {
+                Style = (Style)FindResource("LinkButton"),
+                Content = "Module color…",
+            };
+            panelColor.Click += (_, __) => ShowPanelColor(entry.Module.Id);
+            links.Children.Add(panelColor);
 
             text.Children.Add(links);
 
@@ -1037,22 +1035,11 @@ namespace RightDock
 
         private void PickModuleColor(ModuleEntry entry)
         {
-            Color current = ModuleColor(entry);
-
-            using (var dialog = new System.Windows.Forms.ColorDialog
+            PickColor(ModuleColor(entry), color =>
             {
-                FullOpen = true,
-                Color = System.Drawing.Color.FromArgb(current.R, current.G, current.B),
-            })
-            {
-                var owner = new Win32Window(new WindowInteropHelper(this).Handle);
-                if (dialog.ShowDialog(owner) == System.Windows.Forms.DialogResult.OK)
-                {
-                    Color picked = Color.FromRgb(dialog.Color.R, dialog.Color.G, dialog.Color.B);
-                    _modules.SetAppearance(entry.Module.Id, entry.State.IconKey, ToHex(picked), entry.State.IconSize);
-                    RebuildModulesPage();
-                }
-            }
+                _modules.SetAppearance(entry.Module.Id, entry.State.IconKey, ToHex(color), entry.State.IconSize);
+                RebuildModulesPage();
+            });
         }
 
         private void ApplyColor(Color color)
@@ -1074,18 +1061,7 @@ namespace RightDock
 
         private void PickCustomColor()
         {
-            using (var dialog = new System.Windows.Forms.ColorDialog
-            {
-                FullOpen = true,
-                Color = System.Drawing.Color.FromArgb(_currentColor.R, _currentColor.G, _currentColor.B),
-            })
-            {
-                var owner = new Win32Window(new WindowInteropHelper(this).Handle);
-                if (dialog.ShowDialog(owner) == System.Windows.Forms.DialogResult.OK)
-                {
-                    ApplyColor(Color.FromRgb(dialog.Color.R, dialog.Color.G, dialog.Color.B));
-                }
-            }
+            PickColor(_currentColor, ApplyColor);
         }
 
         private void AutoHideToggled(object sender, RoutedEventArgs e)

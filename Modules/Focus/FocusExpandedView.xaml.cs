@@ -43,12 +43,21 @@ namespace RightDock.Modules.Focus
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             _module.Changed += Refresh;
+            ModuleAccent.Changed += Repaint;
             Refresh();
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
             _module.Changed -= Refresh;
+            ModuleAccent.Changed -= Repaint;
+        }
+
+        private void Repaint()
+        {
+            _statsKey = null;
+            _historyKey = null;
+            Refresh();
         }
 
         private void Refresh()
@@ -61,7 +70,7 @@ namespace RightDock.Modules.Focus
                     : _module.IsPaused ? "Paused" : isBreak ? "Break is ready" : "Ready";
 
                 ClockText.Text = ModuleUtil.FormatClock(_module.RemainingSeconds);
-                Ring.RingBrush = isBreak ? Palette.Info : Palette.Accent;
+                Ring.RingBrush = (isBreak ? ModuleAccent.Break : ModuleAccent.Focus).Brush;
                 Ring.Value = _module.RemainingFraction;
 
                 PlanText.Text = _module.FocusMinutes + " min focus, " + _module.BreakMinutes + " min break";
@@ -226,7 +235,7 @@ namespace RightDock.Modules.Focus
                     Height = height,
                     Width = 26,
                     CornerRadius = new CornerRadius(7),
-                    Background = value > 0 ? (today ? Palette.Accent : Palette.AccentSoftStrong) : Brushes.Transparent,
+                    Background = value > 0 ? (today ? ModuleAccent.Focus.Brush : ModuleAccent.Focus.Line) : Brushes.Transparent,
                     VerticalAlignment = VerticalAlignment.Bottom,
                     ToolTip = value > 0 ? ModuleUtil.FormatMinutes(value) : "No focus",
                 });
@@ -274,14 +283,14 @@ namespace RightDock.Modules.Focus
                     Width = 30,
                     Height = 30,
                     CornerRadius = new CornerRadius(9),
-                    Background = session.IsCompleted ? Palette.AccentSoft : Palette.WarningSoft,
+                    Background = session.IsCompleted ? ModuleAccent.Focus.Soft : Palette.WarningSoft,
                     VerticalAlignment = VerticalAlignment.Center,
                     Child = new TextBlock
                     {
                         Text = session.IsCompleted ? "" : "",
                         FontFamily = PanelUi.Icons,
                         FontSize = 12,
-                        Foreground = session.IsCompleted ? Palette.Accent : Palette.Warning,
+                        Foreground = session.IsCompleted ? ModuleAccent.Focus.Brush : Palette.Warning,
                         HorizontalAlignment = HorizontalAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center,
                     },
@@ -298,14 +307,14 @@ namespace RightDock.Modules.Focus
 
                 var status = new Border
                 {
-                    Background = session.IsCompleted ? Palette.AccentSoft : Palette.WarningSoft,
+                    Background = session.IsCompleted ? ModuleAccent.Focus.Soft : Palette.WarningSoft,
                     CornerRadius = new CornerRadius(9),
                     Padding = new Thickness(9, 3, 9, 3),
                     VerticalAlignment = VerticalAlignment.Center,
                     Child = new TextBlock
                     {
                         Text = session.IsCompleted ? "Completed" : "Ended early",
-                        Foreground = session.IsCompleted ? Palette.Accent : Palette.Warning,
+                        Foreground = session.IsCompleted ? ModuleAccent.Focus.Brush : Palette.Warning,
                         FontSize = 11,
                         FontWeight = FontWeights.SemiBold,
                     },

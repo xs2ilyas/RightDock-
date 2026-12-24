@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using RightDock.Services;
 
@@ -41,6 +43,14 @@ namespace RightDock
 
         /// <summary>Dock background "#RRGGBB"; empty means the built-in navy gradient.</summary>
         public string DockColor { get; set; }
+
+        // Module colours: every module its own (changed ones are listed by module id), or one for all.
+        internal const string DefaultModulesColor = Modules.Palette.AccentHex;
+
+        public bool ModulesOneColor { get; set; }
+        public string ModulesColor { get; set; } = DefaultModulesColor;
+        public Dictionary<string, string> ModuleColors { get; set; } = new Dictionary<string, string>();
+
         public bool NotificationsEnabled { get; set; } = true;
         public string FocusSound { get; set; } = Ringtones.DefaultFocus;
         public string ReminderSound { get; set; } = BellSynth.DefaultReminder;
@@ -100,6 +110,15 @@ namespace RightDock
             return true;
         }
 
+        /// <summary>Drops anything in the module colours that is not a colour.</summary>
+        internal void CleanModuleColors()
+        {
+            if (!IsHexColor(ModulesColor)) ModulesColor = DefaultModulesColor;
+            ModuleColors = (ModuleColors ?? new Dictionary<string, string>())
+                .Where(pair => IsHexColor(pair.Value))
+                .ToDictionary(pair => pair.Key, pair => pair.Value);
+        }
+
         public static int NormalizeIconSize(int size)
         {
             if (size <= 0) return DefaultIconSize;
@@ -150,6 +169,7 @@ namespace RightDock
                 if (settings.DockSide != DockPlace.Left) settings.DockSide = DockPlace.Right;
                 if (string.IsNullOrWhiteSpace(settings.DockMonitor)) settings.DockMonitor = null;
                 if (!AppSettings.IsHexColor(settings.DockColor)) settings.DockColor = null;
+                settings.CleanModuleColors();
                 if (!Ringtones.IsValid(settings.FocusSound)) settings.FocusSound = Ringtones.DefaultFocus;
                 if (Array.IndexOf(AppSettings.FocusMinuteOptions, settings.FocusMinutes) < 0) settings.FocusMinutes = 25;
                 if (Array.IndexOf(AppSettings.BreakMinuteOptions, settings.BreakMinutes) < 0) settings.BreakMinutes = 5;

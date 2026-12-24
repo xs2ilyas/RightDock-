@@ -23,6 +23,8 @@ namespace RightDock.Modules
         private readonly bool _expanded;
         private readonly Action _expand;
         private readonly string _description;
+        private readonly ModuleAccent _accent;
+        private readonly string _iconKey;
         private FrameworkElement _anchor;
         private IPanelHeadline _headline;
         private Action _place;
@@ -33,22 +35,16 @@ namespace RightDock.Modules
         {
             InitializeComponent();
 
-            accent ??= ModuleAccent.Focus;
-            accent.ApplyTo(Resources);
-
+            _accent = accent ?? ModuleAccent.Focus;
+            _iconKey = iconKey;
             _expanded = expanded;
             _expand = expand;
             _description = description;
             Title = title ?? "RightDock";
             TitleText.Text = title ?? "RightDock";
 
-            FrameworkElement icon = IconRepository.CreateIconElement(iconKey, 16, accent.Ink);
-            if (icon != null) IconHost.Content = icon;
-
-            double markSize = expanded ? 176 : 128;
-            FrameworkElement mark = IconRepository.CreateIconElement(iconKey, markSize, accent.Ink);
-            if (mark is Shape shape) shape.StrokeThickness = markSize / 13;
-            Mark.Content = mark;
+            Paint();
+            ModuleAccent.Changed += Paint;
             Mark.Margin = expanded ? new Thickness(0, 0, 70, -62) : new Thickness(0, 0, -20, -44);
 
             ExpandButton.Visibility = !expanded && expand != null ? Visibility.Visible : Visibility.Collapsed;
@@ -79,6 +75,19 @@ namespace RightDock.Modules
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
         }
 
+        private void Paint()
+        {
+            _accent.ApplyTo(Resources);
+
+            FrameworkElement icon = IconRepository.CreateIconElement(_iconKey, 16, _accent.Ink);
+            if (icon != null) IconHost.Content = icon;
+
+            double markSize = _expanded ? 176 : 128;
+            FrameworkElement mark = IconRepository.CreateIconElement(_iconKey, markSize, _accent.Ink);
+            if (mark is Shape shape) shape.StrokeThickness = markSize / 13;
+            Mark.Content = mark;
+        }
+
         protected override void OnClosing(CancelEventArgs e)
         {
             _closing = true;
@@ -88,6 +97,7 @@ namespace RightDock.Modules
         protected override void OnClosed(EventArgs e)
         {
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+            ModuleAccent.Changed -= Paint;
             if (_headline != null) _headline.HeadlineChanged -= UpdateHeadline;
             base.OnClosed(e);
         }

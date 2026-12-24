@@ -14,6 +14,28 @@ picker, settings popup) predate this file; see the git history.
 
 ---
 
+## [2.4.0] — 2026-12-24 — Module colors, a calmer pill
+
+### Added
+- **Module colors** in Settings → Appearance: a different color for every module, or one color
+  for all. Each module can take one of 11 colors or a custom one, and be set back to its default;
+  **Module color…** on the Modules page leads there. Open panels, the Focus timer, the
+  Dashboard tiles and the pill follow at once. Saved as `ModulesOneColor`, `ModulesColor` and
+  `ModuleColors`.
+- A color too dark to read on the panels is made lighter, and Settings says so.
+
+### Changed
+- **Clipboard pill card**: Type and Copy are at the top, wider and lower, in a grey slightly
+  lighter than the pill. Their text and the copied text are grey instead of white.
+- The Focus timer, its compact bar and its settings follow the color of the Focus module. A
+  break is blue, or mint when Focus itself is close to that blue.
+
+### Removed
+- **Save as snippet** on the pill's card. It is still in Smart Clipboard, on the items of the
+  history.
+
+---
+
 ## [2.3.0] — 2026-12-24 — Quick add, screen text, your own dock order
 
 ### Added

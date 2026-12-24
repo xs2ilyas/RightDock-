@@ -19,6 +19,7 @@ namespace RightDock
         internal DockServices()
         {
             Settings = SettingsStore.Load();
+            ModuleAccent.Use(Settings);
             Data = new Database(Database.DefaultPath);
             Data.Initialize();
             Backup = new DataBackupService(Data);

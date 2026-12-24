@@ -19,8 +19,6 @@ namespace RightDock.Modules.Focus
     {
         private const double EdgeMargin = 14;
 
-        private static readonly Brush FocusRingBrush = Palette.Accent;
-        private static readonly Brush BreakRingBrush = Palette.Info;
 
         /// <summary>Time colours offered as swatches; the first is the default.</summary>
         private static readonly (string Hex, string Name)[] ClockColors =
@@ -74,27 +72,36 @@ namespace RightDock.Modules.Focus
             };
             ClockColorIcon.Content = IconRepository.CreateIconElement("lucide:palette", 18, Palette.TextSecondary);
 
-            HeaderIcon.Content = IconRepository.CreateIconElement("lucide:timer", 16, ModuleAccent.Focus.Ink);
-            FrameworkElement mark = IconRepository.CreateIconElement("lucide:timer", 128, ModuleAccent.Focus.Ink);
-            if (mark is System.Windows.Shapes.Shape shape) shape.StrokeThickness = 128 / 13.0;
-            HeaderMark.Content = mark;
-
             BuildColorSwatches();
             BuildDurationCombos();
             BuildRingtoneCombo();
             SyncSettings();
             ApplyPinState();
-            Refresh();
+            Paint();
 
             _module.Changed += Refresh;
+            ModuleAccent.Changed += Paint;
             SizeChanged += (_, __) => KeepAnchored();
             PreviewKeyDown += OnPreviewKeyDown;
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
             Closed += (_, __) =>
             {
                 _module.Changed -= Refresh;
+                ModuleAccent.Changed -= Paint;
                 Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
             };
+        }
+
+        private void Paint()
+        {
+            ModuleAccent.Focus.ApplyTo(Resources);
+            HeaderIcon.Content = IconRepository.CreateIconElement("lucide:timer", 16, ModuleAccent.Focus.Ink);
+            FrameworkElement mark = IconRepository.CreateIconElement("lucide:timer", 128, ModuleAccent.Focus.Ink);
+            if (mark is System.Windows.Shapes.Shape shape) shape.StrokeThickness = 128 / 13.0;
+            HeaderMark.Content = mark;
+
+            _paintedBreak = null;
+            Refresh();
         }
 
         protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
@@ -303,11 +310,12 @@ namespace RightDock.Modules.Focus
             TimeText.Opacity = timeOpacity;
             TimeDigits.Opacity = timeOpacity;
 
-            Brush ringBrush = isBreak ? BreakRingBrush : FocusRingBrush;
+            ModuleAccent accent = isBreak ? ModuleAccent.Break : ModuleAccent.Focus;
+            Brush ringBrush = accent.Brush;
             if (_paintedBreak != isBreak)
             {
                 _paintedBreak = isBreak;
-                (isBreak ? ModuleAccent.Break : ModuleAccent.Focus).ApplyTo(FullPanel.Resources);
+                accent.ApplyTo(FullPanel.Resources);
             }
             Ring.RingBrush = ringBrush;
             UpdateRing();

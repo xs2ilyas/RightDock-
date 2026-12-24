@@ -401,6 +401,38 @@
                               HorizontalScrollBarVisibility="Disabled"
                               Padding="0,0,6,0">
                 <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Module colors"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource RowLabel}" Text="Panels and their buttons"/>
+                            <TextBlock x:Name="ModuleColorHint" Style="{StaticResource RowDescription}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ToggleButton x:Name="ManyColorsChip" Style="{StaticResource MdChip}" Content="Different colors" Margin="0,0,6,0"
+                                          Padding="14,6" Click="ModuleColorMode_Click" AutomationProperties.AutomationId="ModuleColorsMany"/>
+                            <ToggleButton x:Name="OneColorChip" Style="{StaticResource MdChip}" Content="One color" Margin="0"
+                                          Padding="14,6" Click="ModuleColorMode_Click" AutomationProperties.AutomationId="ModuleColorsOne"/>
+                        </StackPanel>
+                    </Grid>
+                    <WrapPanel x:Name="ModuleChipPanel" Margin="0,14,0,0"/>
+                    <WrapPanel x:Name="ModuleSwatchPanel" Margin="0,6,0,0"/>
+                    <TextBlock x:Name="ModuleColorText" Margin="5,8,0,0" FontSize="11.5" Foreground="#C3CAD6"/>
+                    <TextBlock x:Name="ModuleColorNote" Style="{StaticResource RowDescription}" Margin="5,4,0,0" Visibility="Collapsed"
+                               Text="That color is very dark, so it was made lighter to keep the text readable."/>
+                    <StackPanel Orientation="Horizontal" Margin="3,6,0,0">
+                        <Button Style="{StaticResource LinkButton}" Content="Choose custom color…" Margin="0,0,18,0"
+                                Click="PickPanelColor_Click" AutomationProperties.Name="Choose custom module color"/>
+                        <Button x:Name="ResetModuleColorButton" Style="{StaticResource LinkButton}" Margin="0,0,18,0"
+                                Content="Reset to default" Click="ResetModuleColor_Click"
+                                AutomationProperties.Name="Reset module color"/>
+                        <Button x:Name="ResetAllModuleColorsButton" Style="{StaticResource LinkButton}"
+                                Content="Reset all modules" Click="ResetAllModuleColors_Click"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource Divider}"/>
                     <TextBlock Style="{StaticResource SectionTitle}" Text="Dock width"/>
                     <TextBlock Style="{StaticResource RowDescription}" Margin="2,0,0,6"
                                Text="Buttons follow the width, and icons shrink when a narrow dock has no room for them."/>
@@ -497,7 +529,7 @@
                         <StackPanel x:Name="ModulesList"/>
                         <Border Style="{StaticResource Divider}"/>
                         <TextBlock Foreground="{StaticResource Rd.TextMuted}" FontSize="11" TextWrapping="Wrap" LineHeight="17"
-                                   Text="Disabling a module removes it from the dock but keeps its data. Use &quot;Hide from dock&quot; to keep a module running without its dock icon. Use &quot;Customize icon&quot; to pick a different glyph, color or size for one module."/>
+                                   Text="Disabling a module removes it from the dock but keeps its data. Use &quot;Hide from dock&quot; to keep a module running without its dock icon. Use &quot;Customize icon&quot; to pick a different glyph, color or size for its dock icon, and &quot;Module color&quot; for its panel."/>
                     </StackPanel>
                 </ScrollViewer>
 

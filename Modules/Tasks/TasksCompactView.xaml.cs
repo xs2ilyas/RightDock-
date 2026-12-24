@@ -40,12 +40,14 @@ namespace RightDock.Modules.Tasks
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             _module.Changed += Refresh;
+            ModuleAccent.Changed += Refresh;
             Refresh();
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
             _module.Changed -= Refresh;
+            ModuleAccent.Changed -= Refresh;
         }
 
         private void Refresh()

@@ -43,6 +43,7 @@ namespace RightDock.Modules.Tasks
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             _module.Changed += Refresh;
+            ModuleAccent.Changed += Refresh;
 
             SearchBox.Text = _module.SearchText;
             string pending = _module.TakePendingEdit();
@@ -61,6 +62,7 @@ namespace RightDock.Modules.Tasks
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
             _module.Changed -= Refresh;
+            ModuleAccent.Changed -= Refresh;
         }
 
         private void Refresh()

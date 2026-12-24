@@ -1,31 +1,21 @@
 # Right Dock
 
-**Version 2.3.0** · Windows 10 (1809+) and Windows 11 · .NET 10 · free, local-only, no account
+**Version 2.4.0** · Windows 10 (1809+) and Windows 11 · .NET 10 · free, local-only, no account
 
 Right Dock is a slim dock for the right or left edge of your screen. It keeps your apps and eight
 productivity modules one click away, reserves its own strip of the desktop so windows never
 cover it, and slides out of the way with auto-hide. Everything is stored on your PC.
 
-## What's new in 2.3.0
+## What's new in 2.4.0
 
-- **Quick add** — press **Ctrl + Alt + A** in any app and write one line, such as
-  "Call Ali tomorrow 5pm". The strip shows what it becomes (a reminder, a task or a note)
-  before you press Enter.
-- **Copy text from the screen** — press **Ctrl + Alt + T** and drag a box over a picture,
-  video or PDF. Windows reads the text on your PC, and it is ready to paste or type.
-- **Focus on a task** — every task has a play button that starts the timer for it, and shows
-  the total time you have focused on it.
-- **Blanks in prompts and snippets** — write `{name}` or any other word in braces, and Right
-  Dock asks for it each time. `{date}` and `{time}` fill themselves in. Prompts also have
-  search and a **Type** button.
-- **Your dock, your order** — drag the icons up or down, put the dock on the left or right
-  side, and pick the screen it lives on (**Settings → General**).
-- **Automatic backup** — one a day, the last 7 are kept, in a folder you choose
-  (**Settings → Data**).
-- **Passwords stay out** — text that a password manager or browser marks as private never
-  enters the clipboard history.
-- **Tidier modules** — Quick Tools now holds the screen text tool and breathing. Screen breaks
-  moved to Focus with your settings; for a quick note, use Quick add or Notes.
+- **Module colors** — give every module its own color, or paint them all in one
+  (**Settings → Appearance → Module colors**). Choose from 11 colors or any custom one; open
+  windows change at once.
+- **Calmer clipboard pill** — **Type** and **Copy** are wide, flat buttons at the top of the
+  card, in greys close to the pill itself, with the copied text below them.
+
+New in 2.3.0: Quick add, copying text from the screen, focus time per task, blanks in prompts
+and snippets, your own dock order, side and screen, and a daily automatic backup.
 
 The full history is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -69,10 +59,10 @@ Close Right Dock first, then:
 powershell -ExecutionPolicy Bypass -File tools\publish.ps1
 ```
 
-This writes a ready-to-run `publish\` folder and `dist\RightDock-2.3.0-win-x64.zip`.
+This writes a ready-to-run `publish\` folder and `dist\RightDock-2.4.0-win-x64.zip`.
 
 - Add `-SelfContained` to bundle .NET, so the target PC needs nothing installed.
-- Add `-Installer` to also build `dist\RightDock-2.3.0-setup.exe` (needs the free
+- Add `-Installer` to also build `dist\RightDock-2.4.0-setup.exe` (needs the free
   [Inno Setup 6](https://jrsoftware.org/isinfo.php)).
 
 Without `-SelfContained`, the PC that runs it needs the free
@@ -92,6 +82,10 @@ Without `-SelfContained`, the PC that runs it needs the free
 | **Smart Clipboard** | Clipboard history with search and pins, a snippet library, human-like typing into any app and an optional pill for the last copied text. Open it anywhere with Ctrl + Win. |
 
 Any module can be hidden or turned off in **Settings → Modules** without losing its data.
+
+Every module has its own color. Change one, or use one color for all of them, in
+**Settings → Appearance → Module colors**. A color too dark to read is made lighter, and a
+break in the Focus timer always has a different color than focus time.
 
 ## Focus timer
 
@@ -154,7 +148,8 @@ Press **Ctrl + Alt + A**, or right-click the tray icon and choose **Quick add**.
 - **Tray icon** — left-click to bring the dock back. Right-click for **Open Right Dock**,
   **Quick add**, **Copy text from the screen**, **Minimize to tray**, **Restart Right Dock** and **Exit Right Dock**.
 - **Settings** — the gear at the bottom of the dock: General (position, auto-hide,
-  shortcuts, clipboard pill, focus message), Appearance (dock width and color, icon color and size), Modules, Notifications (notices and sounds), Data (automatic
+  shortcuts, clipboard pill, focus message), Appearance (module colors, dock width and color,
+  icon color and size), Modules, Notifications (notices and sounds), Data (automatic
   backup, restore, integrity check) and Startup.
 
 ## Your data
@@ -164,7 +159,7 @@ Everything stays in `%APPDATA%\RightDock` — no telemetry, no account, no netwo
 | Path | Contents |
 | --- | --- |
 | `rightdock.db` | All module data (SQLite) |
-| `settings.json` | Dock and timer settings, including dock width and color, icon size, clock font and color |
+| `settings.json` | Dock and timer settings, including module colors, dock width and color, icon size, clock font and color |
 | `pins.json` | Pinned apps and their icons |
 | `icons\` | Your own SVG icons |
 | `backups\` | Automatic backups (unless you chose another folder) and safety copies made before a restore |

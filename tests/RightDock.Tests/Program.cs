@@ -54,6 +54,7 @@ namespace RightDock.Tests
                 RunPreview();
                 RunRingtones(root);
                 RunVersion23(root);
+                RunVersion24();
             }
             finally
             {
