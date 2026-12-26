@@ -1,22 +1,23 @@
 # Right Dock
 
-**Version 2.5.0** · Windows 10 (1809+) and Windows 11 · .NET 10 · free, local-only, no account
+**Version 2.6.0** · Windows 10 (1809+) and Windows 11 · .NET 10 · free, local-only, no account
 
 Right Dock is a slim dock for the right or left edge of your screen. It keeps your apps and eight
 productivity modules one click away, reserves its own strip of the desktop so windows never
 cover it, and slides out of the way with auto-hide. Everything is stored on your PC.
 
-## What's new in 2.5.0
+## What's new in 2.6.0
 
-- **Trace on the clipboard pill** — a third button beside **Type** and **Copy**. One second
-  after you click it, drag a box over anything on the screen to copy the text in it, the same
-  as **Ctrl + Alt + T**.
-- **Shorter pill** — the open pill shows at most two lines of the copied text. **Type** and
-  **Copy** always use all of it.
+- **Ctrl + Win types** — press and let go of **Ctrl + Win**, and Right Dock types the last
+  copied text where your cursor is, with the progress in the pill. It used to open the
+  clipboard panel; that still opens from the dock.
+- **Safer typing** — Windows shortcuts that begin with Ctrl + Win, such as Ctrl + Win + ←, no
+  longer set it off, and typing waits while you hold Ctrl, Shift, Alt or the Windows key.
 
-New in 2.4.0: a color for every module or one for all, and a calmer clipboard pill. New in
-2.3.0: Quick add, copying text from the screen, focus time per task, blanks in prompts and
-snippets, your own dock order, side and screen, and a daily automatic backup.
+New in 2.5.0: **Trace** on the clipboard pill, and at most two lines of text in it. New in
+2.4.0: a color for every module or one for all, and a calmer clipboard pill. New in 2.3.0: Quick
+add, copying text from the screen, focus time per task, blanks in prompts and snippets, your
+own dock order, side and screen, and a daily automatic backup.
 
 The full history is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -60,10 +61,10 @@ Close Right Dock first, then:
 powershell -ExecutionPolicy Bypass -File tools\publish.ps1
 ```
 
-This writes a ready-to-run `publish\` folder and `dist\RightDock-2.5.0-win-x64.zip`.
+This writes a ready-to-run `publish\` folder and `dist\RightDock-2.6.0-win-x64.zip`.
 
 - Add `-SelfContained` to bundle .NET, so the target PC needs nothing installed.
-- Add `-Installer` to also build `dist\RightDock-2.5.0-setup.exe` (needs the free
+- Add `-Installer` to also build `dist\RightDock-2.6.0-setup.exe` (needs the free
   [Inno Setup 6](https://jrsoftware.org/isinfo.php)).
 
 Without `-SelfContained`, the PC that runs it needs the free
@@ -80,7 +81,7 @@ Without `-SelfContained`, the PC that runs it needs the free
 | **Notes** | Quick capture, pins, categories, search, archive, and one-click conversion into a task or reminder. |
 | **Quick Tools** | Copy text from anything on the screen, and guided breathing (Box, 4-7-8, Calm, Coherent). |
 | **Prompts** | Save reusable prompt text with blanks to fill in; search, copy or type it into any app. |
-| **Smart Clipboard** | Clipboard history with search and pins, a snippet library, human-like typing into any app and an optional pill for the last copied text. Open it anywhere with Ctrl + Win. |
+| **Smart Clipboard** | Clipboard history with search and pins, a snippet library, human-like typing into any app and an optional pill for the last copied text. Ctrl + Win types that text anywhere. |
 
 Any module can be hidden or turned off in **Settings → Modules** without losing its data.
 
@@ -127,6 +128,9 @@ Press **Ctrl + Alt + A**, or right-click the tray icon and choose **Quick add**.
   of every window, full-screen ones included.
 - Click into the app you want to type in, then click the pill and **Type**. The pill never
   takes the keyboard, so your cursor stays where it was. **Esc** stops the typing.
+- **Ctrl + Win** does the same as **Type** without opening the pill: put your cursor where the text
+  should go, then press the keys and let go. Pick another shortcut, or none, in **Smart Clipboard →
+  Settings**. It also works while the pill is turned off.
 - **Trace** closes the pill and, one second later, lets you drag a box over the text to copy.
   Use that second to bring up what you want to read. The text then opens in the pill.
 - **Smart Clipboard → Settings → Typing** has the speed, how many mistakes to make (or none),

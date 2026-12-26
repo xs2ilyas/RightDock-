@@ -55,6 +55,9 @@ namespace RightDock
         public const int VK_RETURN = 0x0D;
         public const int VK_TAB = 0x09;
 
+        /// <summary>A key code that no keyboard and no app uses.</summary>
+        public const ushort VK_NONE = 0xE8;
+
         public const int ABM_NEW = 0x00000000;
         public const int ABM_REMOVE = 0x00000001;
         public const int ABM_QUERYPOS = 0x00000002;

@@ -75,7 +75,7 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <Button x:Name="TypeButton" Style="{StaticResource CardButton}" Content="Type" Click="Type_Click"
-                                    ToolTip="Type it where your cursor is" AutomationProperties.AutomationId="PillType"/>
+                                    AutomationProperties.AutomationId="PillType"/>
                             <Button x:Name="CopyButton" Grid.Column="2" Style="{StaticResource CardButton}" Content="Copy"
                                     Click="Copy_Click" AutomationProperties.AutomationId="PillCopy"/>
                             <Button x:Name="TraceButton" Grid.Column="4" Style="{StaticResource CardButton}" Content="Trace"

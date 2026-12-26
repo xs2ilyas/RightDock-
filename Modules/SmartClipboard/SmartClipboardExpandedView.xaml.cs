@@ -172,7 +172,7 @@ namespace RightDock.Modules.SmartClipboard
                 !_module.Config.MonitoringEnabled
                     ? "Clipboard history is paused"
                     : _module.Config.HotkeyEnabled
-                        ? "The small panel opens with " + _module.HotkeyLabel
+                        ? _module.HotkeyLabel + " types the last one where your cursor is"
                         : "Keeps your last " + _module.Config.HistoryLimit + " copies");
         }
 

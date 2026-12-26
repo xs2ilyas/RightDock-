@@ -160,6 +160,8 @@ namespace RightDock.Modules.SmartClipboard
                 : "Nothing copied yet. Copy some text and it shows up here.";
             SetMeta(has ? ClipDetails(_clip) : string.Empty, false);
             TypeButton.IsEnabled = has;
+            TypeButton.ToolTip = "Type it where your cursor is"
+                + (_module.Config.HotkeyEnabled ? " (" + _module.HotkeyLabel + ")" : string.Empty);
             CopyButton.IsEnabled = has;
 
             // Collapsed content has no size to measure.

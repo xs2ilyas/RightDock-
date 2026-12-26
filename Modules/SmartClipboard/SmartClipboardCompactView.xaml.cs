@@ -129,7 +129,7 @@ namespace RightDock.Modules.SmartClipboard
 
             SetHeadline(total == 0 ? "Nothing copied yet" : total + (total == 1 ? " clip" : " clips"),
                 _module.Config.HotkeyEnabled
-                    ? "Opens with " + _module.HotkeyLabel
+                    ? _module.HotkeyLabel + " types the last one"
                     : "Keeps your last " + _module.Config.HistoryLimit + " copies");
             HintText.Text = "Type sends the text to the last app you used, one key at a time.";
 

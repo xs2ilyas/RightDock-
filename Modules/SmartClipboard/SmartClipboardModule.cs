@@ -520,8 +520,35 @@ namespace RightDock.Modules.SmartClipboard
         private void OnHotkeyPressed()
         {
             if (!_active || !_config.HotkeyEnabled) return;
-            if (_typing != null && _typing.IsActive) return;
-            _context?.ToggleCompact?.Invoke(Id);
+            TypeLastCopied();
+        }
+
+        /// <summary>
+        /// The shortcut: types what the pill shows, where the cursor is right now. Without anything
+        /// copied the pill opens and says so.
+        /// </summary>
+        internal void TypeLastCopied()
+        {
+            if (IsTyping) return;
+
+            string text = LastCopied()?.Content;
+            if (string.IsNullOrEmpty(text))
+            {
+                _pillTimer.Stop();
+                EnsurePill().OpenCard();
+                return;
+            }
+
+            // With the cursor in RightDock itself, the text would land in whichever app was used before.
+            string error = "Click into the app you want to type in, then press " + HotkeyLabel + " again.";
+            if (ForegroundTracker.IsExternalWindow(NativeMethods.GetForegroundWindow()))
+            {
+                _foreground.CaptureCurrent();
+                if (TryStartTyping(text, out error)) return;
+            }
+
+            EnsurePill();
+            OnTypingProgress(new TypingProgress { State = TypingState.Failed, Message = error });
         }
 
         private void OnEscapePressed()

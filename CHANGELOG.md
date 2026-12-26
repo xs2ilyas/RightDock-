@@ -14,6 +14,22 @@ picker, settings popup) predate this file; see the git history.
 
 ---
 
+## [2.6.0] — 2026-12-26 — Ctrl + Win types the last copy
+
+### Changed
+- **Ctrl + Win** (or the shortcut chosen in Smart Clipboard → Settings) types the last copied
+  text where the cursor is, instead of opening the small clipboard panel. The pill shows the
+  progress. With the cursor in RightDock itself nothing is typed, and the pill says what to do.
+- The shortcut counts when Ctrl + Win is let go and no other key joined in, so Ctrl + Win + Left
+  and other Windows shortcuts do not start it. `Services/ChordDetector.cs` decides this.
+
+### Fixed
+- Typing waits while Ctrl, Shift, Alt or the Windows key is held, so typed keys can no longer
+  turn into shortcuts.
+- After locking the PC with Win + L, pressing Ctrl alone could set off the shortcut.
+
+---
+
 ## [2.5.0] — 2026-12-24 — Trace on the pill
 
 ### Added

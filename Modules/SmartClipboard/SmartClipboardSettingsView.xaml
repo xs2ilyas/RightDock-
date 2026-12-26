@@ -200,7 +200,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
                             <TextBlock Text="Shortcut" Style="{StaticResource MdBody}"/>
-                            <TextBlock Text="Opens the small panel from any app." Style="{StaticResource MdCaption}" Margin="0,2,0,0"/>
+                            <TextBlock Text="Types the last copied text where your cursor is." Style="{StaticResource MdCaption}" Margin="0,2,0,0"/>
                         </StackPanel>
                         <ComboBox x:Name="HotkeyCombo" Grid.Column="1" Style="{StaticResource MdCombo}" Width="180"
                                   VerticalAlignment="Center" SelectionChanged="Option_Changed"

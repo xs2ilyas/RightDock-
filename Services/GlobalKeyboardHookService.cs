@@ -9,7 +9,7 @@ namespace RightDock.Services
 {
     /// <summary>
     /// One low-level keyboard hook for the whole application. It detects a
-    /// modifier-only chord (Ctrl+Win by default) that RegisterHotKey cannot express,
+    /// modifier-only chord (Ctrl+Win by default) that RegisterHotKey cannot express (see ChordDetector),
     /// and the Escape key while typing. Keys are never swallowed and the hook
     /// callback only queues work on the dispatcher.
     /// </summary>
@@ -19,10 +19,8 @@ namespace RightDock.Services
         private IntPtr _hook;
         private bool _disposed;
 
-        private readonly HashSet<uint> _chordKeys = new HashSet<uint>();
-        private readonly HashSet<uint> _downKeys = new HashSet<uint>();
-
-        private bool _chordFired;
+        private readonly ChordDetector _chord = new ChordDetector(IsKeyDown);
+        private bool _hasWinKey;
         private bool _escapeFired;
 
         internal event Action ChordPressed;
@@ -60,13 +58,9 @@ namespace RightDock.Services
 
         internal void SetChord(IEnumerable<uint> chordKeys)
         {
-            _chordKeys.Clear();
-            if (chordKeys != null)
-            {
-                foreach (uint key in chordKeys) _chordKeys.Add(key);
-            }
-
-            _chordFired = false;
+            uint[] keys = chordKeys?.ToArray() ?? Array.Empty<uint>();
+            _hasWinKey = keys.Contains((uint)NativeMethods.VK_LWIN);
+            _chord.SetKeys(keys);
         }
 
         internal void Stop()
@@ -84,8 +78,7 @@ namespace RightDock.Services
 
             _hook = IntPtr.Zero;
             _callback = null;
-            _downKeys.Clear();
-            _chordFired = false;
+            _chord.Reset();
             _escapeFired = false;
         }
 
@@ -141,39 +134,49 @@ namespace RightDock.Services
 
             var data = (NativeMethods.KBDLLHOOKSTRUCT)Marshal.PtrToStructure(
                 lParam, typeof(NativeMethods.KBDLLHOOKSTRUCT));
+            if (data.vkCode == NativeMethods.VK_NONE) return;
             uint canonical = Canonical(data.vkCode);
 
             if (isDown)
             {
-                _downKeys.Add(canonical);
-
                 if (data.vkCode == NativeMethods.VK_ESCAPE && !_escapeFired)
                 {
                     _escapeFired = true;
                     Raise(EscapePressed);
                 }
 
-                if (_chordKeys.Count > 0 && !_chordFired
-                    && _chordKeys.All(key => _downKeys.Contains(key)))
-                {
-                    _chordFired = true;
-                    Raise(ChordPressed);
-                }
+                bool wasHeld = _chord.IsHeld;
+                if (_chord.KeyDown(canonical)) Raise(ChordPressed);
+                if (!wasHeld && _chord.IsHeld && _hasWinKey) Raise(KeepStartMenuClosed);
             }
             else
             {
-                _downKeys.Remove(canonical);
-
                 if (data.vkCode == NativeMethods.VK_ESCAPE)
                 {
                     _escapeFired = false;
                 }
 
-                if (!_chordKeys.All(key => _downKeys.Contains(key)))
-                {
-                    _chordFired = false;
-                }
+                if (_chord.KeyUp(canonical)) Raise(ChordPressed);
             }
+        }
+
+        private static bool IsKeyDown(uint key)
+        {
+            return NativeMethods.GetAsyncKeyState((int)key) < 0
+                || (key == NativeMethods.VK_LWIN && NativeMethods.GetAsyncKeyState(NativeMethods.VK_RWIN) < 0);
+        }
+
+        /// <summary>
+        /// Letting go of the Windows key opens Start unless another key was pressed meanwhile, so
+        /// this presses one that means nothing to any app.
+        /// </summary>
+        private static void KeepStartMenuClosed()
+        {
+            var press = new NativeMethods.INPUT { type = NativeMethods.INPUT_KEYBOARD };
+            press.union.ki.wVk = NativeMethods.VK_NONE;
+            NativeMethods.INPUT release = press;
+            release.union.ki.dwFlags = NativeMethods.KEYEVENTF_KEYUP;
+            NativeMethods.SendInput(2, new[] { press, release }, Marshal.SizeOf(typeof(NativeMethods.INPUT)));
         }
 
         private static void Raise(Action action)

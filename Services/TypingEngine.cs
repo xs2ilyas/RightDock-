@@ -144,6 +144,13 @@ namespace RightDock.Services
                     }
                 }
 
+                if (IsModifierDown()) Report(TypingState.Countdown, 0, total, "Let go of the keys to start typing");
+                if (!WaitForModifiers(token))
+                {
+                    Finish(sent, total);
+                    return;
+                }
+
                 List<Keystroke> plan = HumanTyping.Plan(text, options, new Random());
                 int leftMs = HumanTyping.TotalMs(plan);
                 Report(TypingState.Typing, 0, total, "Typing…", leftMs);
@@ -177,6 +184,17 @@ namespace RightDock.Services
 
                         Log.Info("Typing resumed at " + sent + "/" + total + " characters.");
                         Report(TypingState.Typing, sent, total, "Typing…", leftMs);
+                        due = clock.ElapsedMilliseconds;
+                    }
+
+                    if (IsModifierDown())
+                    {
+                        if (!WaitForModifiers(token))
+                        {
+                            Finish(sent, total);
+                            return;
+                        }
+
                         due = clock.ElapsedMilliseconds;
                     }
 
@@ -251,6 +269,29 @@ namespace RightDock.Services
         private void Fail(int sent, int total, string message)
         {
             Report(TypingState.Failed, sent, total, message);
+        }
+
+        /// <summary>
+        /// A typed letter, Enter or Backspace would become a shortcut while one of these is held,
+        /// so typing waits until it is let go. False when typing was stopped meanwhile.
+        /// </summary>
+        private static bool WaitForModifiers(CancellationToken token)
+        {
+            while (IsModifierDown())
+            {
+                if (token.WaitHandle.WaitOne(25)) return false;
+            }
+
+            return true;
+        }
+
+        private static bool IsModifierDown()
+        {
+            return NativeMethods.GetAsyncKeyState(NativeMethods.VK_CONTROL) < 0
+                || NativeMethods.GetAsyncKeyState(NativeMethods.VK_SHIFT) < 0
+                || NativeMethods.GetAsyncKeyState(NativeMethods.VK_MENU) < 0
+                || NativeMethods.GetAsyncKeyState(NativeMethods.VK_LWIN) < 0
+                || NativeMethods.GetAsyncKeyState(NativeMethods.VK_RWIN) < 0;
         }
 
         private static bool ValidateTarget(IntPtr target)
